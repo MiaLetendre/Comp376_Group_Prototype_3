@@ -111,7 +111,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::DodgeButtonCollector
   buttonType: 6
   scorePoints: 20
-  spawnWeight: 22
+  spawnWeight: 7
   wrapsRequired: 1
   detectionRadius: 3.5
   fleeSpeed: 4.5

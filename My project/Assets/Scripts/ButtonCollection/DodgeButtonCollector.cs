@@ -7,21 +7,46 @@ public class DodgeButtonCollector : WrapButtonCollector
     [SerializeField] private float fleeSpeed = 4.5f;
     [SerializeField] private float wanderSpeed = 1.2f;
     [SerializeField] private float wanderChangeInterval = 1.1f;
-    [SerializeField] private float edgePadding = 0.8f;
+    [Header("Fuse")]
+    [SerializeField, Min(0.1f)] private float fuseDuration = 5f;
 
     private Camera cam;
     private Vector2 wanderDirection;
     private float nextWanderTime;
+    private SpriteRenderer spriteRenderer;
+    private Color baseColor = Color.white;
+    private float bodyRadius = 0.35f;
+    private float fuseRemaining;
+    private bool exploded;
 
     protected override void OnButtonSpawned()
     {
         cam = Camera.main;
+        spriteRenderer = GetComponent<SpriteRenderer>();
+        if (spriteRenderer != null)
+        {
+            baseColor = spriteRenderer.color;
+        }
+
+        bodyRadius = EstimateBodyRadius();
+        fuseRemaining = fuseDuration;
+        exploded = false;
         PickNewWanderDirection();
     }
 
     protected override void OnButtonUpdate()
     {
-        if (Needle == null || cam == null) return;
+        if (exploded)
+        {
+            return;
+        }
+
+        UpdateFuse();
+
+        if (Needle == null || cam == null)
+        {
+            return;
+        }
 
         Vector2 position = transform.position;
         Vector2 needlePosition = Needle.position;
@@ -44,16 +69,143 @@ public class DodgeButtonCollector : WrapButtonCollector
             velocity.y *= 0.35f;
         }
 
-        position += velocity * Time.deltaTime;
-        position.x = ClampX(position.x);
-        transform.position = new Vector3(position.x, position.y, transform.position.z);
+        Vector2 desired = position + velocity * Time.deltaTime;
+        desired = MoveAvoidingWalls(position, desired);
+        desired.x = PlayBounds.ClampX(desired.x, cam);
+        transform.position = new Vector3(desired.x, desired.y, transform.position.z);
     }
 
-    private float ClampX(float x)
+    private void UpdateFuse()
     {
-        float halfWidth = cam.orthographicSize * cam.aspect - edgePadding;
-        float cameraX = cam.transform.position.x;
-        return Mathf.Clamp(x, cameraX - halfWidth, cameraX + halfWidth);
+        fuseRemaining -= Time.deltaTime;
+        float progress = 1f - Mathf.Clamp01(fuseRemaining / fuseDuration);
+
+        // Slow, prominent dark <-> light pulse (not a fast alpha flicker).
+        float pulsesPerSecond = Mathf.Lerp(0.55f, 1.1f, progress);
+        float pulse = (Mathf.Sin(Time.time * pulsesPerSecond * Mathf.PI * 2f) + 1f) * 0.5f;
+        if (spriteRenderer != null)
+        {
+            Color dark = baseColor * 0.35f;
+            dark.a = baseColor.a;
+            Color light = Color.Lerp(baseColor, Color.white, 0.65f);
+            light.a = baseColor.a;
+            spriteRenderer.color = Color.Lerp(dark, light, pulse);
+        }
+
+        if (fuseRemaining <= 0f)
+        {
+            Explode();
+        }
+    }
+
+    private float EstimateBodyRadius()
+    {
+        if (spriteRenderer != null && spriteRenderer.sprite != null)
+        {
+            Vector3 extents = spriteRenderer.bounds.extents;
+            return Mathf.Max(extents.x, extents.y) * 0.85f;
+        }
+
+        CircleCollider2D circle = GetComponent<CircleCollider2D>();
+        if (circle != null)
+        {
+            Vector3 scale = transform.lossyScale;
+            return circle.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.y));
+        }
+
+        return 0.35f;
+    }
+
+    private Vector2 MoveAvoidingWalls(Vector2 from, Vector2 to)
+    {
+        Vector2 resolved = from;
+        Vector2 tryX = new Vector2(to.x, from.y);
+        if (!OverlapsWall(tryX, bodyRadius))
+        {
+            resolved.x = tryX.x;
+        }
+
+        Vector2 tryY = new Vector2(resolved.x, to.y);
+        if (!OverlapsWall(tryY, bodyRadius))
+        {
+            resolved.y = tryY.y;
+        }
+
+        if (OverlapsWall(resolved, bodyRadius))
+        {
+            resolved = PushOutOfWalls(resolved, bodyRadius);
+        }
+
+        return resolved;
+    }
+
+    private static bool OverlapsWall(Vector2 position, float radius)
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(position, radius);
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] != null && hits[i].GetComponent<Wall>() != null)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static Vector2 PushOutOfWalls(Vector2 position, float radius)
+    {
+        Collider2D[] hits = Physics2D.OverlapCircleAll(position, radius);
+        Vector2 result = position;
+        for (int i = 0; i < hits.Length; i++)
+        {
+            Collider2D hit = hits[i];
+            if (hit == null || hit.GetComponent<Wall>() == null)
+            {
+                continue;
+            }
+
+            Vector2 closest = hit.ClosestPoint(result);
+            Vector2 away = result - closest;
+            if (away.sqrMagnitude < 0.0001f)
+            {
+                away = result - (Vector2)hit.bounds.center;
+                if (away.sqrMagnitude < 0.0001f)
+                {
+                    away = Vector2.up;
+                }
+            }
+
+            result = closest + away.normalized * (radius + 0.05f);
+        }
+
+        return result;
+    }
+
+    private void Explode()
+    {
+        if (exploded)
+        {
+            return;
+        }
+
+        exploded = true;
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayDynamiteExplodeSound();
+        }
+
+        if (NeedleManager != null)
+        {
+            NeedleManager.DamageNeedle(1, Vector2.zero);
+            NeedleManager.NotifyExplosion(transform.position);
+            NeedleManager.DespawnButton(gameObject);
+        }
+        else
+        {
+            Destroy(gameObject);
+        }
     }
 
     private void PickNewWanderDirection()

@@ -67,7 +67,6 @@ public class Wall : MonoBehaviour
     private void TryHitNeedle(Vector2 needlePos)
     {
         if (Time.time - lastHitTime < damageCooldown) return;
-        lastHitTime = Time.time;
 
         Vector2 away = ((Vector2)needlePos - (Vector2)transform.position).normalized;
         if (away.sqrMagnitude < 0.001f)
@@ -75,7 +74,12 @@ public class Wall : MonoBehaviour
             away = Vector2.up;
         }
 
-        needleManager.DamageNeedle(damage, away * knockback);
+        if (!needleManager.DamageNeedle(damage, away * knockback))
+        {
+            return;
+        }
+
+        lastHitTime = Time.time;
         PlayClash(needlePos);
     }
 

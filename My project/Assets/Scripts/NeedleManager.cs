@@ -10,17 +10,24 @@ public class NeedleManager : MonoBehaviour
     [Header("Movement")]
     // [SerializeField] private float baseMovementSpeed = .02f;
     [SerializeField] private float sensitivity = 1f;
+    [SerializeField, Min(0.01f), Tooltip("World-space distance between path samples when the needle jumps far in one frame.")]
+    private float fastMoveSubstepDistance = 0.08f;
+    [Header("Damage")]
+    [SerializeField, Min(0f), Tooltip("Invulnerability time after taking damage.")]
+    private float damageGracePeriod = 3f;
     private Vector2 virtualNeedlePos;
 
     public int ButtonsCollected => buttonManager != null ? buttonManager.ButtonsCollected : 0;
     public int Score => buttonManager != null ? buttonManager.Score : 0;
     public int ActiveButtonCount => buttonManager != null ? buttonManager.ActiveButtonCount : 0;
     public event System.Action OnDamageTaken;
+    public bool IsInvulnerable => gracePeriodRemaining > 0f;
 
     private NeedleView needleView;
     private ButtonManager buttonManager;
     private int needleHealth = MaxNeedleHealth;
     private Vector2 lastMouseWorldPosition;
+    private float gracePeriodRemaining;
     private const string SensitivityPrefKey = "MouseSensitivity";
 
     public event System.Action<Vector2> OnDynamiteCaptured // forward the event from the button manager    
@@ -59,6 +66,7 @@ public class NeedleManager : MonoBehaviour
             buttonManager.Initialize(this);
         }
         sensitivity = PlayerPrefs.GetFloat(SensitivityPrefKey, 1f);
+        SyncToDisplayRefreshRate();
         if (needleView != null)
         {
             virtualNeedlePos = transform.position;
@@ -67,6 +75,8 @@ public class NeedleManager : MonoBehaviour
 
     private void Start()
     {
+        SyncToDisplayRefreshRate();
+
         if (needleView == null)
         {
             return;
@@ -77,12 +87,22 @@ public class NeedleManager : MonoBehaviour
         // Initialize the needle position so it does not start at origin
         if (Mouse.current != null && Camera.main != null)
         {
-            lastMouseWorldPosition = needleView.GetMouseWorldPosition(Mouse.current.position.ReadValue());
+            virtualNeedlePos = Mouse.current.position.ReadValue();
+            lastMouseWorldPosition = needleView.GetMouseWorldPosition(virtualNeedlePos);
         }
+    }
+
+    private static void SyncToDisplayRefreshRate()
+    {
+        // Match the monitor refresh rate instead of forcing 60 FPS.
+        QualitySettings.vSyncCount = 1;
+        Application.targetFrameRate = -1;
     }
 
     private void Update()
     {
+        UpdateDamageGracePeriod();
+
         if (needleHealth <= 0)
         {
             return;
@@ -93,29 +113,65 @@ public class NeedleManager : MonoBehaviour
             return;
         }
 
-
-
-        Vector2 mouseDelta = Mouse.current.delta.ReadValue() * sensitivity;//* baseMovementSpeed;
+        Vector2 mouseDelta = Mouse.current.delta.ReadValue() * sensitivity;
         virtualNeedlePos += mouseDelta;
-
-
 
         virtualNeedlePos.x = Mathf.Clamp(virtualNeedlePos.x, 0f, Screen.width);
         virtualNeedlePos.y = Mathf.Clamp(virtualNeedlePos.y, 0f, Screen.height);
 
         Vector2 currentMouseWorldPosition = needleView.GetMouseWorldPosition(virtualNeedlePos);
 
-        // Update the needle view
+        // Fast flicks can skip over thread/buttons in one frame — walk the path in small steps.
+        ProcessMovementAlongPath(lastMouseWorldPosition, currentMouseWorldPosition);
+
         needleView.UpdateView(virtualNeedlePos, Time.deltaTime);
 
-        // Check if the needle's movement crossed the thread and notify the button manager.
-        bool threadCrossingStarted = TryFindNeedleThreadCrossing(lastMouseWorldPosition, currentMouseWorldPosition);
-        if (buttonManager != null)
+        lastMouseWorldPosition = currentMouseWorldPosition;
+    }
+
+    private void UpdateDamageGracePeriod()
+    {
+        if (gracePeriodRemaining <= 0f)
         {
-            buttonManager.ProcessButtonCollection(lastMouseWorldPosition, currentMouseWorldPosition, threadCrossingStarted);
+            return;
         }
 
-        lastMouseWorldPosition = currentMouseWorldPosition;
+        gracePeriodRemaining -= Time.deltaTime;
+        if (gracePeriodRemaining <= 0f)
+        {
+            gracePeriodRemaining = 0f;
+            if (needleView != null)
+            {
+                needleView.SetDamageFlashActive(false);
+            }
+            return;
+        }
+
+        if (needleView != null)
+        {
+            needleView.SetDamageFlashActive(true);
+        }
+    }
+
+    private void ProcessMovementAlongPath(Vector2 previousHeadPosition, Vector2 currentHeadPosition)
+    {
+        if (buttonManager == null)
+        {
+            return;
+        }
+
+        float distance = Vector2.Distance(previousHeadPosition, currentHeadPosition);
+        float stepSize = Mathf.Max(0.01f, fastMoveSubstepDistance);
+        int steps = Mathf.Clamp(Mathf.CeilToInt(distance / stepSize), 1, 48);
+
+        Vector2 prior = previousHeadPosition;
+        for (int i = 1; i <= steps; i++)
+        {
+            Vector2 sample = Vector2.Lerp(previousHeadPosition, currentHeadPosition, i / (float)steps);
+            bool threadCrossingStarted = TryFindNeedleThreadCrossing(prior, sample);
+            buttonManager.ProcessButtonCollection(prior, sample, threadCrossingStarted);
+            prior = sample;
+        }
     }
 
     private bool TryFindNeedleThreadCrossing(Vector2 previousHeadPosition, Vector2 currentHeadPosition)
@@ -173,22 +229,30 @@ public class NeedleManager : MonoBehaviour
         needleHealth = Mathf.Min(MaxNeedleHealth, needleHealth + amount);
     }
 
-    public void DamageNeedle(int amount, Vector2 knockback)
+    public bool DamageNeedle(int amount, Vector2 knockback)
     {
-        if (needleHealth <= 0)
+        if (needleHealth <= 0 || IsInvulnerable || amount <= 0)
         {
-            return;
+            return false;
         }
 
         int previousHealth = needleHealth;
         needleHealth = Mathf.Max(0, needleHealth - amount);
-        if (needleHealth < previousHealth)
+        if (needleHealth >= previousHealth)
         {
-            OnDamageTaken?.Invoke();
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlayNailDamagedSound();
-            }
+            return false;
+        }
+
+        gracePeriodRemaining = damageGracePeriod;
+        if (needleView != null)
+        {
+            needleView.SetDamageFlashActive(true);
+        }
+
+        OnDamageTaken?.Invoke();
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayNailDamagedSound();
         }
 
         Transform needleTransform = GetNeedleTransform();
@@ -203,7 +267,30 @@ public class NeedleManager : MonoBehaviour
 
         if (needleHealth <= 0)
         {
+            gracePeriodRemaining = 0f;
+            if (needleView != null)
+            {
+                needleView.SetDamageFlashActive(false);
+            }
             Debug.Log("Needle broke! Buttons collected: " + ButtonsCollected);
+        }
+
+        return true;
+    }
+
+    public void NotifyExplosion(Vector2 position)
+    {
+        if (buttonManager != null)
+        {
+            buttonManager.NotifyDynamiteCaptured(position);
+        }
+    }
+
+    public void DespawnButton(GameObject button)
+    {
+        if (buttonManager != null)
+        {
+            buttonManager.DespawnButton(button);
         }
     }
 
@@ -220,6 +307,16 @@ public class NeedleManager : MonoBehaviour
     public int GetNeedleHealth()
     {
         return needleHealth;
+    }
+
+    public int GetMaxNeedleHealth()
+    {
+        return MaxNeedleHealth;
+    }
+
+    public bool IsNeedleAtFullHealth()
+    {
+        return needleHealth >= MaxNeedleHealth;
     }
 
     public void AddScorePoints(int points)

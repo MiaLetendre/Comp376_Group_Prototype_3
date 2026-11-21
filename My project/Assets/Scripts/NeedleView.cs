@@ -25,14 +25,22 @@ public class NeedleView : MonoBehaviour
     private Vector2[] directionHistory;
     private Vector2 lastDirectionSampleScreenPosition;
     private Vector2 lastNeedleDirection = Vector2.right;
+    private Vector2 lastTipWorldPosition;
     private int directionHistoryIndex;
     private int directionHistoryCount;
     private float lastMovementAngle;
+    private bool hasLastTipWorldPosition;
+    private Image needleImage;
+    private SpriteRenderer needleSpriteRenderer;
+    private Color needleBaseColor = Color.white;
+    private bool needleVisualsCached;
 
     public void Initialize()
     {
         threadNodes = new Vector2[Mathf.Max(1, tailNodes)];
         directionHistory = new Vector2[Mathf.Max(1, directionSmoothingSamples)];
+        hasLastTipWorldPosition = false;
+        CacheNeedleVisuals();
 
         Vector2 initialPosition = Vector2.zero;
         if (Mouse.current != null && Camera.main != null)
@@ -46,6 +54,9 @@ public class NeedleView : MonoBehaviour
         {
             threadNodes[i] = initialPosition;
         }
+
+        lastTipWorldPosition = initialPosition;
+        hasLastTipWorldPosition = true;
 
         if (lineRenderer == null)
         {
@@ -76,16 +87,17 @@ public class NeedleView : MonoBehaviour
             movementAngle,
             needleLerpRotation * deltaTime * 60f);
 
+        Vector2 tipWorldPosition = GetMouseWorldPosition(mouseScreenPosition);
         if (needleSprite != null)
         {
             needleSprite.rotation = Quaternion.Euler(
                 0f,
                 0f,
                 movementAngle + spriteRotationOffset);
-            PositionNeedleHeadAt(GetMouseWorldPosition(mouseScreenPosition));
+            PositionNeedleHeadAt(tipWorldPosition);
         }
 
-        UpdateThreadNodes();
+        UpdateThreadNodesAlongPath(tipWorldPosition);
         RenderThread();
         lastMovementAngle = movementAngle;
     }
@@ -139,7 +151,59 @@ public class NeedleView : MonoBehaviour
         if (threadNodes != null && threadNodes.Length > 0)
         {
             threadNodes[0] = GetNeedleTailPosition();
+            lastTipWorldPosition = GetNeedleHeadPosition();
+            hasLastTipWorldPosition = true;
             RenderThread();
+        }
+    }
+
+    public void SetDamageFlashActive(bool active)
+    {
+        CacheNeedleVisuals();
+        if (!active)
+        {
+            ApplyNeedleColor(needleBaseColor);
+            return;
+        }
+
+        // Fast blink while invulnerable; stops when grace period ends.
+        float pulse = (Mathf.Sin(Time.unscaledTime * 28f) + 1f) * 0.5f;
+        Color flashColor = needleBaseColor;
+        flashColor.a = Mathf.Lerp(0.2f, 1f, pulse);
+        ApplyNeedleColor(flashColor);
+    }
+
+    private void CacheNeedleVisuals()
+    {
+        if (needleVisualsCached || needleSprite == null)
+        {
+            return;
+        }
+
+        needleImage = needleSprite.GetComponent<Image>();
+        needleSpriteRenderer = needleSprite.GetComponent<SpriteRenderer>();
+        if (needleImage != null)
+        {
+            needleBaseColor = needleImage.color;
+        }
+        else if (needleSpriteRenderer != null)
+        {
+            needleBaseColor = needleSpriteRenderer.color;
+        }
+
+        needleVisualsCached = true;
+    }
+
+    private void ApplyNeedleColor(Color color)
+    {
+        if (needleImage != null)
+        {
+            needleImage.color = color;
+        }
+
+        if (needleSpriteRenderer != null)
+        {
+            needleSpriteRenderer.color = color;
         }
     }
 
@@ -247,9 +311,45 @@ public class NeedleView : MonoBehaviour
         directionHistoryIndex = retainedCount % requestedSize;
     }
 
-    private void UpdateThreadNodes()
+    private void UpdateThreadNodesAlongPath(Vector2 tipWorldPosition)
     {
-        threadNodes[0] = GetNeedleTailPosition();
+        Vector2 currentTail = GetNeedleTailPosition();
+        if (!hasLastTipWorldPosition)
+        {
+            ApplyThreadConstraints(currentTail);
+            lastTipWorldPosition = tipWorldPosition;
+            hasLastTipWorldPosition = true;
+            return;
+        }
+
+        Vector2 tipMovement = tipWorldPosition - lastTipWorldPosition;
+        float distance = tipMovement.magnitude;
+        float stepSize = Mathf.Max(0.01f, tailSegmentLength * 0.5f);
+
+        // Large one-frame jumps used to rebuild the rope from the end point only,
+        // which made the thread look like it "broke" on fast flicks. Walk the path instead.
+        if (distance > stepSize)
+        {
+            int steps = Mathf.Clamp(Mathf.CeilToInt(distance / stepSize), 1, 48);
+            for (int i = 1; i <= steps; i++)
+            {
+                Vector2 sampleTip = Vector2.Lerp(lastTipWorldPosition, tipWorldPosition, i / (float)steps);
+                Vector2 sampleTail = currentTail - (tipWorldPosition - sampleTip);
+                ApplyThreadConstraints(sampleTail);
+            }
+        }
+        else
+        {
+            ApplyThreadConstraints(currentTail);
+        }
+
+        lastTipWorldPosition = tipWorldPosition;
+        hasLastTipWorldPosition = true;
+    }
+
+    private void ApplyThreadConstraints(Vector2 headNodePosition)
+    {
+        threadNodes[0] = headNodePosition;
         for (int i = 1; i < threadNodes.Length; i++)
         {
             float nodeAngle = Mathf.Atan2(

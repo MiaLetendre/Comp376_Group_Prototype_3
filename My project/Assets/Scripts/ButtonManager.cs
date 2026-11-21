@@ -155,8 +155,18 @@ public class ButtonManager : MonoBehaviour
         AddScorePoints(scorePoints);
     }
 
+    public void DespawnButton(GameObject button)
+    {
+        RemoveAndDestroyButton(button);
+    }
+
     private void RemoveAndDestroyButton(GameObject button)
     {
+        if (button == null)
+        {
+            return;
+        }
+
         if (buttons.TryGetValue(button, out ButtonCollector collector))
         {
             buttons.Remove(button);
@@ -264,9 +274,16 @@ public class ButtonManager : MonoBehaviour
                 continue;
             }
 
+            // Cap dodge/fuse bombs so the screen doesn't fill with ticking threats.
+            if (buttonType.Type == ButtonType.Dodger && GetActiveButtonCountByType(ButtonType.Dodger) >= 2)
+            {
+                continue;
+            }
+
             // Calculate this type's share of the currently active buttons.
             float share = GetActiveButtonCountByType(buttonType.Type) / (float)activeCount;
             float weight = buttonType.SpawnWeight / (SpawnBalanceSmoothing + share);
+            weight *= GetHealthDependentSpawnMultiplier(buttonType);
             if (weight <= 0f) continue;
 
             totalWeight += weight;
@@ -284,6 +301,30 @@ public class ButtonManager : MonoBehaviour
         }
 
         return selectedButtonType;
+    }
+
+    private float GetHealthDependentSpawnMultiplier(ButtonCollector buttonType)
+    {
+        if (buttonType == null || buttonType.Type != ButtonType.Heart || needleManager == null)
+        {
+            return 1f;
+        }
+
+        int health = needleManager.GetNeedleHealth();
+        int maxHealth = needleManager.GetMaxNeedleHealth();
+
+        // 1 HP: current chance. 2 HP: half. Full HP: much rarer.
+        if (health >= maxHealth)
+        {
+            return 0.1f;
+        }
+
+        if (health == maxHealth - 1)
+        {
+            return 0.5f;
+        }
+
+        return 1f;
     }
 
     private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType)

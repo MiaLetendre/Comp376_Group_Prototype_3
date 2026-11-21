@@ -26,6 +26,7 @@ public class LevelAutoscroll : MonoBehaviour
     private const float EasyButtonGap = 2.4f;
     private const float HardButtonGap = 1.05f;
     private const float ButtonSpawnLead = 1.5f;
+    private const float ButtonSpawnLeadSpeedFactor = 0.55f;
     private const float EasyButtonJitter = 1.4f;
     private const float HardButtonJitter = 0.65f;
     private const float EasyPairChance = 0.25f;
@@ -116,12 +117,26 @@ public class LevelAutoscroll : MonoBehaviour
 
     private float HalfPlayWidth()
     {
-        return Mathf.Max(2f, cam.orthographicSize * cam.aspect - 1.2f);
+        // Stay inside the green board, with a small edge pad from PlayBounds.
+        return PlayBounds.GetHalfWidth(cam);
     }
 
     private float ViewTop()
     {
         return cam.transform.position.y + cam.orthographicSize;
+    }
+
+    private float EffectiveButtonSpawnLead()
+    {
+        // At high scroll speeds a fixed lead lets buttons appear mid-screen.
+        // Keep them just above the top edge even when the camera is racing upward.
+        return Mathf.Max(ButtonSpawnLead, ScrollSpeed() * ButtonSpawnLeadSpeedFactor + ButtonSpawnLead);
+    }
+
+    private float ButtonSpawnHorizon()
+    {
+        float ahead = Mathf.Max(spawnAheadDistance, ScrollSpeed() * 2f + spawnAheadDistance * 0.5f);
+        return Mathf.Min(ViewTop() + ahead, nextWallBottomY - 1.2f);
     }
 
     private void GetOpenLane(float difficulty, out float openLeft, out float openRight)
@@ -147,7 +162,7 @@ public class LevelAutoscroll : MonoBehaviour
 
         float difficulty = Difficulty();
         int target = TargetActiveButtons(difficulty);
-        float spawnThreshold = ViewTop() + ButtonSpawnLead;
+        float spawnThreshold = ViewTop() + EffectiveButtonSpawnLead();
         if (nextButtonSpawnY < spawnThreshold)
         {
             nextButtonSpawnY = spawnThreshold;
@@ -166,11 +181,18 @@ public class LevelAutoscroll : MonoBehaviour
     {
         if (room <= 0) return false;
 
-        float horizon = Mathf.Min(ViewTop() + spawnAheadDistance, nextWallBottomY - 1.2f);
+        float minSpawnY = ViewTop() + EffectiveButtonSpawnLead();
+        if (nextButtonSpawnY < minSpawnY)
+        {
+            nextButtonSpawnY = minSpawnY;
+        }
+
+        float horizon = ButtonSpawnHorizon();
         if (nextButtonSpawnY > horizon) return false;
 
         GetOpenLane(difficulty, out float openLeft, out float openRight);
-        float y = nextButtonSpawnY;
+        // Always place at/above the top of the screen — never into the visible middle.
+        float y = Mathf.Max(nextButtonSpawnY, minSpawnY);
         if (!TryPickButtonX(openLeft, openRight, y, false, 0f, out float x))
         {
             nextButtonSpawnY += 0.45f;
@@ -191,7 +213,7 @@ public class LevelAutoscroll : MonoBehaviour
 
         float gap = Mathf.Lerp(EasyButtonGap, HardButtonGap, difficulty);
         gap += Random.Range(0f, Mathf.Lerp(EasyButtonJitter, HardButtonJitter, difficulty));
-        nextButtonSpawnY += Mathf.Max(minButtonGap, gap);
+        nextButtonSpawnY = y + Mathf.Max(minButtonGap, gap);
         return true;
     }
 

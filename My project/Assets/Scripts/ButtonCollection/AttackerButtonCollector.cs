@@ -42,7 +42,6 @@ public class AttackerButtonCollector : WrapButtonCollector
     private void TryHitNeedle(Vector2 headPosition)
     {
         if (Time.time - lastHitTime < damageCooldown) return;
-        lastHitTime = Time.time;
 
         Vector2 away = headPosition - (Vector2)transform.position;
         if (away.sqrMagnitude < 0.001f)
@@ -50,7 +49,12 @@ public class AttackerButtonCollector : WrapButtonCollector
             away = Vector2.up;
         }
 
-        NeedleManager.DamageNeedle(damage, away.normalized * knockback);
+        if (!NeedleManager.DamageNeedle(damage, away.normalized * knockback))
+        {
+            return;
+        }
+
+        lastHitTime = Time.time;
         PlayClash(headPosition);
     }
 
