@@ -112,7 +112,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GoldButtonCollector
   buttonType: 4
   scorePoints: 0
-  spawnWeight: 10
+  spawnWeight: 3
   strikesRequired: 1
   requiredBodyCoverage: 0.3
   pointsPerSlash: 25

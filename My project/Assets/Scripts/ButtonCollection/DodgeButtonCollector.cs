@@ -71,8 +71,39 @@ public class DodgeButtonCollector : WrapButtonCollector
 
         Vector2 desired = position + velocity * Time.deltaTime;
         desired = MoveAvoidingWalls(position, desired);
-        desired.x = PlayBounds.ClampX(desired.x, cam);
+        desired = ClampToVisiblePlayArea(desired);
+
+        // If we hit a screen edge, bounce wander away from it so they don't stick off-screen.
+        if (Mathf.Abs(desired.x - position.x) < 0.0001f && Mathf.Abs(velocity.x) > 0.01f)
+        {
+            wanderDirection.x = -Mathf.Sign(velocity.x);
+        }
+
+        if (Mathf.Abs(desired.y - position.y) < 0.0001f && Mathf.Abs(velocity.y) > 0.01f)
+        {
+            wanderDirection.y = -Mathf.Sign(velocity.y);
+        }
+
+        if (wanderDirection.sqrMagnitude > 0.0001f)
+        {
+            wanderDirection.Normalize();
+        }
+
         transform.position = new Vector3(desired.x, desired.y, transform.position.z);
+    }
+
+    private Vector2 ClampToVisiblePlayArea(Vector2 position)
+    {
+        float pad = bodyRadius + 0.2f;
+        float centerX = PlayBounds.GetCenterX(cam);
+        float halfWidth = Mathf.Max(0.5f, PlayBounds.GetHalfWidth(cam) - pad);
+        float camY = cam.transform.position.y;
+        float halfHeight = Mathf.Max(0.5f, cam.orthographicSize - pad);
+
+        position.x = Mathf.Clamp(position.x, centerX - halfWidth, centerX + halfWidth);
+        // Keep them on-camera so they can't flee above/below into uncatchable space.
+        position.y = Mathf.Clamp(position.y, camY - halfHeight, camY + halfHeight);
+        return position;
     }
 
     private void UpdateFuse()
