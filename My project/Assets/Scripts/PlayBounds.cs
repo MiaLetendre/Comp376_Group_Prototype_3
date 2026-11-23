@@ -1,11 +1,15 @@
 using UnityEngine;
 
 /// <summary>
-/// Shared horizontal play-area limits based on the green board background.
+/// Shared horizontal play-area limits based on the green cutting mat.
+/// The Background art includes wood around the mat; walls/buttons must stay on the mat
+/// or brown walls blend into the wood and feel like invisible barriers.
 /// </summary>
 public static class PlayBounds
 {
     private const float EdgePadding = 0.4f;
+    // Green mat is ~62% of the full table sprite width (measured from background.png).
+    private const float GreenMatWidthFraction = 0.62f;
     private static SpriteRenderer cachedBoard;
 
     public static float GetHalfWidth(Camera cam)
@@ -13,7 +17,8 @@ public static class PlayBounds
         SpriteRenderer board = GetBoard();
         if (board != null)
         {
-            return Mathf.Max(1.5f, board.bounds.extents.x - EdgePadding);
+            float matHalfWidth = board.bounds.extents.x * GreenMatWidthFraction;
+            return Mathf.Max(1.5f, matHalfWidth - EdgePadding);
         }
 
         if (cam == null)

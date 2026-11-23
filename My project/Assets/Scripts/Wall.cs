@@ -11,7 +11,8 @@ public class Wall : MonoBehaviour
     [SerializeField] int damage = 1;
     [SerializeField] float knockback = 1.25f;
     [SerializeField] float damageCooldown = 0.75f;
-    [SerializeField] Color wallColor = new Color(0.45f, 0.28f, 0.18f, 1f);
+    // Warm linen — readable on the green mat and the wood (old brown blended into the table).
+    [SerializeField] Color wallColor = new Color(0.93f, 0.82f, 0.55f, 1f);
     [SerializeField] Color clashColor = new Color(1f, 0.85f, 0.35f, 1f);
     [SerializeField] float clashPunchScale = 1.18f;
     [SerializeField] float clashPunchDuration = 0.12f;
@@ -39,7 +40,7 @@ public class Wall : MonoBehaviour
             spriteRenderer.sprite = CreateUnitSprite();
         }
         spriteRenderer.color = wallColor;
-        spriteRenderer.sortingOrder = 2;
+        spriteRenderer.sortingOrder = 5;
 
         BoxCollider2D box = GetComponent<BoxCollider2D>();
         box.isTrigger = true;
@@ -52,15 +53,14 @@ public class Wall : MonoBehaviour
 
         if (needleManager == null || !needleManager.IsNeedleAlive()) return;
 
-        Transform needle = needleManager.GetNeedleTransform();
-        if (needle == null) return;
-
         Collider2D wallCollider = GetComponent<Collider2D>();
         if (wallCollider == null) return;
 
-        if (wallCollider.OverlapPoint(needle.position))
+        // Match attackers: test the tip, not the sprite pivot (avoids odd early/late hits).
+        Vector2 tip = needleManager.GetNeedleHeadPosition();
+        if (wallCollider.OverlapPoint(tip))
         {
-            TryHitNeedle(needle.position);
+            TryHitNeedle(tip);
         }
     }
 
