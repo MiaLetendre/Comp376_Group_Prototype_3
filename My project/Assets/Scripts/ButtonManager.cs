@@ -340,7 +340,14 @@ public class ButtonManager : MonoBehaviour
             return;
         }
 
+        
+        
+
         collector.Initialize(needleManager, needleManager != null ? needleManager.GetNeedleTransform() : null);
+
+        float gravityMultiplier = Random.Range(0.5f, 1.5f);
+        newButton.GetComponent<Rigidbody2D>().gravityScale *= gravityMultiplier;
+
 
         if (collector is GoldButtonCollector goldCollector)
         {

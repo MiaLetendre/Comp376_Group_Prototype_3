@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 using System.Collections.Generic;
 
 [DisallowMultipleComponent]
-public class LevelAutoscroll : MonoBehaviour
+public class ButtonDrop : MonoBehaviour
 {
     [Header("Scroll")]
     [SerializeField] float baseScrollSpeed = 1f;
@@ -12,12 +12,15 @@ public class LevelAutoscroll : MonoBehaviour
 
     [Header("Spawning")]
     [SerializeField] float spawnAheadDistance = 12f;
-    [SerializeField] float despawnBehindDistance = 12f;
+    [SerializeField] float despawnBehindDistance = 0.5f;
     [SerializeField] float minButtonGap = 1.05f;
     [SerializeField] float minWallGap = 1.15f;
     [SerializeField] int easyActiveButtons = 1;
     [SerializeField] int hardActiveButtons = 11;
     [SerializeField] float minLaneWidth = 3.5f;
+    [SerializeField] GameObject[] obstaclePrefabs;
+
+
 
     private const float SpeedNoiseFrequency = 0.12f;
     private const float LaneNoiseFrequency = 0.05f;
@@ -34,18 +37,15 @@ public class LevelAutoscroll : MonoBehaviour
     private const float EasyWallGap = 3.8f;
     private const float HardWallGap = 1.35f;
     private const float WallGapJitter = 1.5f;
-    private const float EasyVerticalChance = 0.08f;
-    private const float HardVerticalChance = 0.62f;
     private const float ButtonClearance = 0.6f;
-    private const float HorizontalPassGap = 2f;
 
     private NeedleManager needleManager;
     private ButtonManager buttonManager;
     private Camera cam;
     private Transform contentRoot;
     private float aliveTime;
-    private float nextButtonSpawnY;
-    private float nextWallBottomY;
+    private float nextObstacleSpawnTime;
+    private bool obstaclePrefabConfigurationErrorLogged;
     private readonly List<GameObject> spawnedWalls = new List<GameObject>();
     private readonly List<Vector2> spawnedButtonPositions = new List<Vector2>();
 
@@ -62,8 +62,8 @@ public class LevelAutoscroll : MonoBehaviour
     {
         NeedleManager needleManager = Object.FindFirstObjectByType<NeedleManager>();
         if (needleManager == null) return;
-        if (needleManager.GetComponent<LevelAutoscroll>() != null) return;
-        needleManager.gameObject.AddComponent<LevelAutoscroll>();
+        if (Object.FindFirstObjectByType<ButtonDrop>() != null) return;
+        needleManager.gameObject.AddComponent<ButtonDrop>();
     }
 
     private void Awake()
@@ -83,10 +83,6 @@ public class LevelAutoscroll : MonoBehaviour
         GameObject root = new GameObject("Autoscroll Content");
         contentRoot = root.transform;
 
-        float startY = cam != null ? cam.transform.position.y : 0f;
-        float viewTop = startY + (cam != null ? cam.orthographicSize : 5f);
-        nextButtonSpawnY = viewTop + ButtonSpawnLead;
-        nextWallBottomY = viewTop + 3.5f;
     }
 
     private void Update()
@@ -95,9 +91,9 @@ public class LevelAutoscroll : MonoBehaviour
         if (!needleManager.IsNeedleAlive()) return;
 
         aliveTime += Time.deltaTime;
-        cam.transform.position += new Vector3(0f, ScrollSpeed() * Time.deltaTime, 0f);
+        //cam.transform.position += new Vector3(0f, ScrollSpeed() * Time.deltaTime, 0f);
 
-        TrySpawnWall();
+        TrySpawnObstacle();
         TrySpawnButton();
         CleanupBehindCamera();
     }
@@ -108,12 +104,15 @@ public class LevelAutoscroll : MonoBehaviour
         return Mathf.SmoothStep(0f, 1f, t);
     }
 
+
+ //Old code used when the camera was moving, but now the camera is stationary and the buttons/walls move down instead.
     private float ScrollSpeed()
     {
         float noise = Mathf.PerlinNoise(aliveTime * SpeedNoiseFrequency, 0.37f);
         float wobble = Mathf.Lerp(MinSpeedWobble, MaxSpeedWobble, noise);
         return Mathf.Lerp(baseScrollSpeed, maxScrollSpeed, Difficulty()) * wobble;
     }
+    
 
     private float HalfPlayWidth()
     {
@@ -131,12 +130,6 @@ public class LevelAutoscroll : MonoBehaviour
         // At high scroll speeds a fixed lead lets buttons appear mid-screen.
         // Keep them just above the top edge even when the camera is racing upward.
         return Mathf.Max(ButtonSpawnLead, ScrollSpeed() * ButtonSpawnLeadSpeedFactor + ButtonSpawnLead);
-    }
-
-    private float ButtonSpawnHorizon()
-    {
-        float ahead = Mathf.Max(spawnAheadDistance, ScrollSpeed() * 2f + spawnAheadDistance * 0.5f);
-        return Mathf.Min(ViewTop() + ahead, nextWallBottomY - 1.2f);
     }
 
     private void GetOpenLane(float difficulty, out float openLeft, out float openRight)
@@ -162,11 +155,6 @@ public class LevelAutoscroll : MonoBehaviour
 
         float difficulty = Difficulty();
         int target = TargetActiveButtons(difficulty);
-        float spawnThreshold = ViewTop() + EffectiveButtonSpawnLead();
-        if (nextButtonSpawnY < spawnThreshold)
-        {
-            nextButtonSpawnY = spawnThreshold;
-        }
 
         int spawnedThisFrame = 0;
         while (needleManager.ActiveButtonCount < target && spawnedThisFrame < 3)
@@ -182,21 +170,15 @@ public class LevelAutoscroll : MonoBehaviour
         if (room <= 0) return false;
 
         float minSpawnY = ViewTop() + EffectiveButtonSpawnLead();
-        if (nextButtonSpawnY < minSpawnY)
-        {
-            nextButtonSpawnY = minSpawnY;
-        }
-
-        float horizon = ButtonSpawnHorizon();
-        if (nextButtonSpawnY > horizon) return false;
+        float gap = Mathf.Lerp(EasyButtonGap, HardButtonGap, difficulty);
+        gap += Random.Range(0f, Mathf.Lerp(EasyButtonJitter, HardButtonJitter, difficulty));
 
         GetOpenLane(difficulty, out float openLeft, out float openRight);
         // Always place at/above the top of the screen — never into the visible middle.
-        float y = Mathf.Max(nextButtonSpawnY, minSpawnY);
+        float y = minSpawnY + Random.Range(0f, Mathf.Max(minButtonGap, gap));
         if (!TryPickButtonX(openLeft, openRight, y, false, 0f, out float x))
         {
-            nextButtonSpawnY += 0.45f;
-            return true;
+            return false;
         }
 
         SpawnButtonAt(x, y);
@@ -211,15 +193,13 @@ public class LevelAutoscroll : MonoBehaviour
             }
         }
 
-        float gap = Mathf.Lerp(EasyButtonGap, HardButtonGap, difficulty);
-        gap += Random.Range(0f, Mathf.Lerp(EasyButtonJitter, HardButtonJitter, difficulty));
-        nextButtonSpawnY = y + Mathf.Max(minButtonGap, gap);
         return true;
     }
 
     private void SpawnButtonAt(float offsetX, float y)
     {
         Vector2 spawnPos = new Vector2(cam.transform.position.x + offsetX, y);
+        
         buttonManager.SpawnRandomButton(spawnPos);
         spawnedButtonPositions.Add(spawnPos);
     }
@@ -251,41 +231,169 @@ public class LevelAutoscroll : MonoBehaviour
             }
         }
 
+        
+
         offsetX = 0f;
         return false;
     }
 
-    private void TrySpawnWall()
+
+//tries to spawn one of the obstacles, shoudl be 4 in there
+    private void TrySpawnObstacle()
     {
-        if (ViewTop() + spawnAheadDistance < nextWallBottomY) return;
-
-        float difficulty = Difficulty();
-        GetOpenLane(difficulty, out float openLeft, out float openRight);
-
-        float verticalChance = Mathf.Lerp(EasyVerticalChance, HardVerticalChance, difficulty);
-        bool wantVertical = Random.value < verticalChance;
-        bool placed = wantVertical
-            ? TrySpawnVerticalWall(openLeft, openRight, difficulty)
-            : TrySpawnHorizontalWall(openLeft, openRight, difficulty);
-
-        if (!placed)
+        if (aliveTime < nextObstacleSpawnTime) return;
+        if (obstaclePrefabs == null || obstaclePrefabs.Length == 0)
         {
-            placed = wantVertical
-                ? TrySpawnHorizontalWall(openLeft, openRight, difficulty)
-                : TrySpawnVerticalWall(openLeft, openRight, difficulty);
-        }
-
-        if (!placed)
-        {
-            nextWallBottomY += 0.5f;
+            LogObstaclePrefabConfigurationError("No obstacle prefabs are configured on ButtonDrop.");
             return;
         }
 
+        int startIndex = Random.Range(0, obstaclePrefabs.Length);
+        GameObject obstaclePrefab = null;
+        for (int i = 0; i < obstaclePrefabs.Length; i++)
+        {
+            GameObject candidate = obstaclePrefabs[(startIndex + i) % obstaclePrefabs.Length];
+            if (candidate != null)
+            {
+                obstaclePrefab = candidate;
+                break;
+            }
+        }
+
+        if (obstaclePrefab == null)
+        {
+            LogObstaclePrefabConfigurationError("No valid obstacle prefabs are configured on ButtonDrop.");
+            return;
+        }
+
+        
+
+
+        float difficulty = Difficulty();
         float gap = Mathf.Lerp(EasyWallGap, HardWallGap, difficulty);
         gap += Random.Range(0f, WallGapJitter);
-        nextWallBottomY += Mathf.Max(minWallGap, gap);
+        nextObstacleSpawnTime = aliveTime + Mathf.Max(minWallGap, gap) / Mathf.Max(ScrollSpeed(), 0.1f);
+
+        Quaternion rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
+        int randomXPos = Random.Range(-4, 4);
+        Vector3 spawnPosition = new Vector3(
+            cam.transform.position.x + randomXPos,
+            ViewTop() + spawnAheadDistance,
+            0f);
+        GameObject obstacle = Instantiate(obstaclePrefab, spawnPosition, rotation, contentRoot);
+
+        float gravityMultiplier = Random.Range(0.5f, 1.5f);
+        obstacle.GetComponent<Rigidbody2D>().gravityScale *= gravityMultiplier;
+
+        Collider2D obstacleCollider = obstacle.GetComponentInChildren<Collider2D>();
+        if (obstacleCollider != null)
+        {
+            Vector3 position = obstacle.transform.position;
+            position.y += spawnPosition.y - obstacleCollider.bounds.min.y;
+            obstacle.transform.position = position;
+        }
+
+        Wall wall = obstacle.GetComponent<Wall>();
+        if (wall == null)
+        {
+            wall = obstacle.AddComponent<Wall>();
+        }
+        wall.Initialize(needleManager);
+
+        spawnedWalls.Add(obstacle);
     }
 
+    private void LogObstaclePrefabConfigurationError(string message)
+    {
+        if (obstaclePrefabConfigurationErrorLogged) return;
+
+        Debug.LogError(message, this);
+        obstaclePrefabConfigurationErrorLogged = true;
+    }
+
+private bool OverlapsWall(Vector2 worldPos, float padding)
+    {
+        for (int i = 0; i < spawnedWalls.Count; i++)
+        {
+            GameObject wall = spawnedWalls[i];
+            if (wall == null) continue;
+
+            Collider2D wallCollider = wall.GetComponentInChildren<Collider2D>();
+            Vector2 center = wallCollider != null ? wallCollider.bounds.center : (Vector2)wall.transform.position;
+            Vector2 half = wallCollider != null
+                ? wallCollider.bounds.extents + Vector3.one * padding
+                : (Vector2)wall.transform.localScale * 0.5f + Vector2.one * padding;
+            Vector2 delta = worldPos - center;
+            if (Mathf.Abs(delta.x) <= half.x && Mathf.Abs(delta.y) <= half.y)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool OverlapsSpawnedButton(Vector2 center, Vector2 halfExtents)
+    {
+        for (int i = 0; i < spawnedButtonPositions.Count; i++)
+        {
+            Vector2 delta = spawnedButtonPositions[i] - center;
+            if (Mathf.Abs(delta.x) <= halfExtents.x + ButtonClearance
+                && Mathf.Abs(delta.y) <= halfExtents.y + ButtonClearance)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void CleanupBehindCamera()
+    {
+        // Calculate the y-coordinate of the cutoff point
+        float cutoff = +  cam.transform.position.y - cam.orthographicSize - despawnBehindDistance - 10f;
+        if (buttonManager != null)
+        {
+            buttonManager.DespawnButtonsBelow(cutoff);
+        }
+
+        for (int i = spawnedButtonPositions.Count - 1; i >= 0; i--)
+        {
+            if (spawnedButtonPositions[i].y < cutoff)
+            {
+                spawnedButtonPositions.RemoveAt(i);
+                buttonManager.DespawnButtonsBelow(cutoff);
+            }
+        }
+
+        for (int i = spawnedWalls.Count - 1; i >= 0; i--)
+        {
+            GameObject wall = spawnedWalls[i];
+            if (wall == null)
+            {
+                spawnedWalls.RemoveAt(i);
+                continue;
+            }
+
+            Collider2D wallCollider = wall.GetComponentInChildren<Collider2D>();
+            float bottom = wallCollider != null
+                ? wallCollider.bounds.min.y
+                : wall.transform.position.y - wall.transform.localScale.y * 0.5f;
+            if (bottom < cutoff)
+            {
+                Destroy(wall);
+                spawnedWalls.RemoveAt(i);
+            }
+        }
+    }
+
+    
+
+    public float CurrentScrollSpeed => ScrollSpeed();
+}
+
+
+/*
     private bool TrySpawnVerticalWall(float openLeft, float openRight, float difficulty)
     {
         float halfW = HalfPlayWidth();
@@ -371,6 +479,7 @@ public class LevelAutoscroll : MonoBehaviour
 
         return false;
     }
+    
 
     private void SpawnWall(Vector2 worldPos, Vector2 size)
     {
@@ -381,74 +490,6 @@ public class LevelAutoscroll : MonoBehaviour
         Wall wall = wallObj.AddComponent<Wall>();
         wall.Initialize(needleManager, size);
         spawnedWalls.Add(wallObj);
-    }
+    }*/
 
-    private bool OverlapsWall(Vector2 worldPos, float padding)
-    {
-        for (int i = 0; i < spawnedWalls.Count; i++)
-        {
-            GameObject wall = spawnedWalls[i];
-            if (wall == null) continue;
-
-            Vector2 half = (Vector2)wall.transform.localScale * 0.5f + Vector2.one * padding;
-            Vector2 delta = worldPos - (Vector2)wall.transform.position;
-            if (Mathf.Abs(delta.x) <= half.x && Mathf.Abs(delta.y) <= half.y)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private bool OverlapsSpawnedButton(Vector2 center, Vector2 halfExtents)
-    {
-        for (int i = 0; i < spawnedButtonPositions.Count; i++)
-        {
-            Vector2 delta = spawnedButtonPositions[i] - center;
-            if (Mathf.Abs(delta.x) <= halfExtents.x + ButtonClearance
-                && Mathf.Abs(delta.y) <= halfExtents.y + ButtonClearance)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    private void CleanupBehindCamera()
-    {
-        float cutoff = cam.transform.position.y - despawnBehindDistance;
-        if (buttonManager != null)
-        {
-            buttonManager.DespawnButtonsBelow(cutoff);
-        }
-
-        for (int i = spawnedButtonPositions.Count - 1; i >= 0; i--)
-        {
-            if (spawnedButtonPositions[i].y < cutoff)
-            {
-                spawnedButtonPositions.RemoveAt(i);
-            }
-        }
-
-        for (int i = spawnedWalls.Count - 1; i >= 0; i--)
-        {
-            GameObject wall = spawnedWalls[i];
-            if (wall == null)
-            {
-                spawnedWalls.RemoveAt(i);
-                continue;
-            }
-
-            float bottom = wall.transform.position.y - wall.transform.localScale.y * 0.5f;
-            if (bottom < cutoff)
-            {
-                Destroy(wall);
-                spawnedWalls.RemoveAt(i);
-            }
-        }
-    }
-
-    public float CurrentScrollSpeed => ScrollSpeed();
-}
+    

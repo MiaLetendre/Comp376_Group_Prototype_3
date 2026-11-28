@@ -23,6 +23,13 @@ public class Wall : MonoBehaviour
     private Vector3 baseScale;
     private float punchTimer;
 
+    public void Initialize(NeedleManager needleManagerRef)
+    {
+        needleManager = needleManagerRef;
+        baseScale = transform.localScale;
+        spriteRenderer = GetComponent<SpriteRenderer>();
+    }
+
     public void Initialize(NeedleManager needleManagerRef, Vector2 size)
     {
         needleManager = needleManagerRef;

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [DisallowMultipleComponent]
-public class DodgeButtonCollector : WrapButtonCollector
+public class DodgeButtonCollector : StrikeButtonCollector
 {
     [SerializeField] private float detectionRadius = 3.5f;
     [SerializeField] private float fleeSpeed = 4.5f;
