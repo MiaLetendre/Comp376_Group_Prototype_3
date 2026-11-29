@@ -8,7 +8,6 @@ public class ButtonManager : MonoBehaviour
 
     [Header("Button Spawning")]
     [SerializeField] private Transform buttonParent;
-    [SerializeField] private List<ButtonCollector> buttonTypes = new List<ButtonCollector>();
     [SerializeField] private float buttonDistanceThreshold = 2f;
 
     [Header("Effects")]
@@ -243,23 +242,26 @@ public class ButtonManager : MonoBehaviour
         }
     }
 
-    public void SpawnRandomButton(Vector2 position)
+    // The active Level supplies which prefabs may spawn and how fast they fall.
+    public void SpawnRandomButton(Vector2 position, IReadOnlyList<ButtonCollector> pool, Vector2 gravityRange)
     {
-        ButtonCollector selectedButtonType = PickRandomButton();
+        ButtonCollector selectedButtonType = PickRandomButton(pool);
         if (selectedButtonType != null)
         {
-            SpawnButton(position, selectedButtonType);
+            SpawnButton(position, selectedButtonType, gravityRange);
         }
     }
 
-    private ButtonCollector PickRandomButton()
+    private ButtonCollector PickRandomButton(IReadOnlyList<ButtonCollector> pool)
     {
+        if (pool == null) return null;
+
         float totalWeight = 0f;
         int activeCount = Mathf.Max(1, ActiveButtonCount);
         ButtonCollector selectedButtonType = null;
 
         // Favor underrepresented types while maintaining a weighted random choice.
-        foreach (ButtonCollector buttonType in buttonTypes)
+        foreach (ButtonCollector buttonType in pool)
         {
             if (buttonType == null || buttonType.SpawnWeight <= 0f) continue;
             if (buttonType.Type == ButtonType.None)
@@ -296,7 +298,7 @@ public class ButtonManager : MonoBehaviour
 
         if (selectedButtonType == null)
         {
-            Debug.LogError("No valid button prefabs are configured on ButtonManager.", this);
+            Debug.LogError("No valid button prefabs are configured in the current level's button pool.", this);
             return null;
         }
 
@@ -327,7 +329,7 @@ public class ButtonManager : MonoBehaviour
         return 1f;
     }
 
-    private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType)
+    private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType, Vector2 gravityRange)
     {
         // Instantiate the selected prefab and initialize its collector and spawn-specific behaviors.
         Transform parent = buttonParent != null ? buttonParent : needleManager != null ? needleManager.transform : transform;
@@ -345,8 +347,11 @@ public class ButtonManager : MonoBehaviour
 
         collector.Initialize(needleManager, needleManager != null ? needleManager.GetNeedleTransform() : null);
 
-        float gravityMultiplier = Random.Range(0.5f, 1.5f);
-        newButton.GetComponent<Rigidbody2D>().gravityScale *= gravityMultiplier;
+        Rigidbody2D body = newButton.GetComponent<Rigidbody2D>();
+        if (body != null)
+        {
+            body.gravityScale *= Random.Range(gravityRange.x, gravityRange.y);
+        }
 
 
         if (collector is GoldButtonCollector goldCollector)

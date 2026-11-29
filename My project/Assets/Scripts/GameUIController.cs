@@ -7,7 +7,7 @@ using UnityEngine.UI;
 [DisallowMultipleComponent]
 public sealed class GameUIController : MonoBehaviour
 {
-    private enum Page { Playing, Tutorial, Pause, Death, HowToPlay }
+    private enum Page { Playing, Tutorial, Pause, Death, HowToPlay, LevelSelect, LevelComplete }
 
     private static GameUIController instance;
 
@@ -25,6 +25,14 @@ public sealed class GameUIController : MonoBehaviour
     [SerializeField] private TMP_Text deathHighScoreText;
     [SerializeField] private TMP_Text greenButtonHelpText;
 
+    [Header("Levels")]
+    [SerializeField] private LevelManager levelManager;
+    [SerializeField] private GameObject levelSelectPage;
+    [SerializeField] private GameObject levelCompletePage;
+    [SerializeField] private TMP_Text levelCompleteScoreText;
+    [SerializeField, Tooltip("Hidden on the last level.")] private GameObject nextLevelButton;
+    [SerializeField, Tooltip("HUD label showing the current level's objective progress.")] private TMP_Text objectiveText;
+
     [Header("Sensitivity")]
     [SerializeField] private Slider sensitivitySlider;
 
@@ -36,6 +44,7 @@ public sealed class GameUIController : MonoBehaviour
     private Page howToPlayReturn = Page.Playing;
     private bool watchForDeath;
     private bool wasNeedleManagerEnabled;
+    private bool reloading;
     
     private float previousTimeScale = 1f;
 
@@ -48,11 +57,11 @@ public sealed class GameUIController : MonoBehaviour
         }
 
         instance = this;
-        SceneManager.sceneLoaded += OnSceneLoaded;
-        ConnectToCurrentScene();
     }
 
-    private void OnSceneLoaded(Scene scene, LoadSceneMode mode)
+    // Start (not Awake) so every scene object, including NeedleManager and LevelManager, is initialized.
+    // This controller is not DontDestroyOnLoad, so each scene load creates a fresh one.
+    private void Start()
     {
         ConnectToCurrentScene();
     }
@@ -74,22 +83,50 @@ public sealed class GameUIController : MonoBehaviour
             sensitivitySlider.onValueChanged.AddListener(OnSensitivityChanged);
         }
 
-        SetPage(needleManager != null ? Page.Tutorial : Page.Playing);
+        if (needleManager == null)
+        {
+            SetPage(Page.Playing);
+            return;
+        }
+
+        if (levelManager == null)
+        {
+            Debug.LogError("GameUIController needs a LevelManager reference to run levels.", this);
+            SetPage(Page.Tutorial);
+            return;
+        }
+
+        // Retry / Next Level reload the scene with a level queued; otherwise let the player choose.
+        if (LevelManager.ConsumePendingLevel(out int pendingIndex) && levelManager.StartLevel(pendingIndex))
+            SetPage(Page.Tutorial);
+        else
+            SetPage(Page.LevelSelect);
     }
+
+    private Level CurrentLevel => levelManager != null ? levelManager.CurrentLevel : null;
 
     private void Update()
     {
-        if (needleManager == null) return;
+        if (needleManager == null || reloading) return;
 
         if (page == Page.Playing)
         {
+            Level level = CurrentLevel;
+            UpdateObjectiveText(level);
+
             if (!watchForDeath)
             {
                 watchForDeath = needleManager.GetNeedleTransform() != null;
             }
-            else if (!needleManager.IsNeedleAlive())
+            else if (!needleManager.IsNeedleAlive() || (level != null && level.IsFailed()))
             {
                 SetPage(Page.Death);
+                return;
+            }
+
+            if (level != null && level.IsComplete())
+            {
+                SetPage(Page.LevelComplete);
                 return;
             }
         }
@@ -117,7 +154,9 @@ public sealed class GameUIController : MonoBehaviour
             (tutorialPage != null && tutorialPage.activeInHierarchy) ||
             (pausePage != null && pausePage.activeInHierarchy) ||
             (howToPlayPage != null && howToPlayPage.activeInHierarchy) ||
-            (deathPage != null && deathPage.activeInHierarchy);
+            (deathPage != null && deathPage.activeInHierarchy) ||
+            (levelSelectPage != null && levelSelectPage.activeInHierarchy) ||
+            (levelCompletePage != null && levelCompletePage.activeInHierarchy);
 
         Cursor.visible = anyPageActive;
     
@@ -154,10 +193,21 @@ public sealed class GameUIController : MonoBehaviour
             SetScoreDisplayVisible(false);
         }
 
+        SetObjectiveVisible(next == Page.Playing);
+
+        if (next == Page.Death || next == Page.LevelComplete)
+        {
+            if (levelManager != null)
+                levelManager.StopCurrentLevel();
+        }
+
         if (next == Page.Death)
             UpdateDeathScoreDisplay();
 
-        if (next == Page.Tutorial)
+        if (next == Page.LevelComplete)
+            UpdateLevelCompleteDisplay();
+
+        if (next == Page.Tutorial || next == Page.LevelSelect)
             SetGameplayVisualsVisible(false);
 
         if (next == Page.HowToPlay)
@@ -219,6 +269,8 @@ public sealed class GameUIController : MonoBehaviour
         SetPageActive(pausePage, page == Page.Pause);
         SetPageActive(howToPlayPage, page == Page.HowToPlay);
         SetPageActive(deathPage, page == Page.Death);
+        SetPageActive(levelSelectPage, page == Page.LevelSelect);
+        SetPageActive(levelCompletePage, page == Page.LevelComplete);
     }
 
     private static void SetPageActive(GameObject pageObject, bool active)
@@ -254,6 +306,32 @@ public sealed class GameUIController : MonoBehaviour
             deathScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
         if (deathHighScoreText != null)
             deathHighScoreText.text = $"High Score: {scoreDisplay.GetBestScore()}";
+    }
+
+    private void UpdateLevelCompleteDisplay()
+    {
+        if (needleManager != null)
+        {
+            KDScoreAndCollectionHUD scoreDisplay = GetScoreDisplay();
+            scoreDisplay.GetBestScore(); // record the run in the session best
+            if (levelCompleteScoreText != null)
+                levelCompleteScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
+        }
+
+        if (nextLevelButton != null)
+            nextLevelButton.SetActive(levelManager != null && levelManager.HasNextLevel);
+    }
+
+    private void UpdateObjectiveText(Level level)
+    {
+        if (objectiveText != null && level != null)
+            objectiveText.text = level.GetObjectiveText();
+    }
+
+    private void SetObjectiveVisible(bool visible)
+    {
+        if (objectiveText != null)
+            objectiveText.gameObject.SetActive(visible && CurrentLevel != null);
     }
 
     private KDScoreAndCollectionHUD GetScoreDisplay()
@@ -326,9 +404,51 @@ public sealed class GameUIController : MonoBehaviour
         SetPage(Page.Playing);
     }
 
+    // Level Select page buttons call this (via LevelSelectButton).
+    public void SelectLevel(int index)
+    {
+        if (page != Page.LevelSelect || levelManager == null)
+            return;
+
+        if (levelManager.StartLevel(index))
+            SetPage(Page.Tutorial);
+    }
+
+    // Replays the current level (or returns to Level Select if none is running).
+    public void RetryLevel()
+    {
+        int index = levelManager != null ? levelManager.CurrentIndex : -1;
+        ReloadWithPendingLevel(index);
+    }
+
+    public void NextLevel()
+    {
+        if (levelManager == null || !levelManager.HasNextLevel)
+        {
+            ShowLevelSelect();
+            return;
+        }
+
+        ReloadWithPendingLevel(levelManager.CurrentIndex + 1);
+    }
+
+    public void ShowLevelSelect()
+    {
+        ReloadWithPendingLevel(-1);
+    }
+
+    // Kept for existing Restart buttons wired in the scene.
     public void RestartWithTutorial()
     {
+        RetryLevel();
+    }
+
+    private void ReloadWithPendingLevel(int levelIndex)
+    {
+        LevelManager.SetPendingLevel(levelIndex);
         SetPage(Page.Playing);
+        // The load completes next frame; don't re-detect death/completion before then.
+        reloading = true;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }
 
@@ -341,7 +461,6 @@ public sealed class GameUIController : MonoBehaviour
     private void OnDestroy()
     {
         if (instance == this) instance = null;
-        SceneManager.sceneLoaded -= OnSceneLoaded;
 
         if (page != Page.Playing) UnfreezeGame();
     }
