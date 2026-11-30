@@ -11,6 +11,7 @@ public sealed class KDScoreAndCollectionHUD : MonoBehaviour
     private static int sessionBestScore;
 
     private NeedleManager needleManager;
+    private LevelManager levelManager;
     private CollectionFeedbackEffect collectionFeedbackEffect;
     private GUIStyle scoreStyle;
     private GUIStyle bestStyle;
@@ -54,6 +55,11 @@ public sealed class KDScoreAndCollectionHUD : MonoBehaviour
         collectionFeedbackEffect.SetVisible(visible);
     }
 
+    private void Start()
+    {
+        levelManager = Object.FindFirstObjectByType<LevelManager>();
+    }
+
     public void SetVisible(bool isVisible)
     {
         // Keep feedback effect visible only while the score HUD is active.
@@ -81,28 +87,39 @@ public sealed class KDScoreAndCollectionHUD : MonoBehaviour
     {
         if (needleManager == null || !visible) return;
 
+        // Score-target and rush levels already show Score X / Y in the objective HUD.
+        // Keep tracking the best score and showing collection feedback, but don't
+        // draw a second score on top of that level-specific UI.
+        if (levelManager == null)
+            levelManager = Object.FindFirstObjectByType<LevelManager>();
+
+        Level currentLevel = levelManager != null ? levelManager.CurrentLevel : null;
+        if (currentLevel is ScoreTargetLevel || currentLevel is RushLevel)
+            return;
+
         if (scoreStyle == null) CreateStyles();
 
-        float scale = Mathf.Clamp(Screen.height / 540f, 0.7f, 1.6f);
-        scoreStyle.fontSize = Mathf.RoundToInt(27f * scale);
-        bestStyle.fontSize = Mathf.RoundToInt(15f * scale);
+        float scale = Mathf.Clamp(Screen.height / 540f, 0.7f, 1.2f);
+        scoreStyle.fontSize = Mathf.RoundToInt(22f * scale);
+        bestStyle.fontSize = Mathf.RoundToInt(13f * scale);
 
         Color previousColor = GUI.color;
         int previousDepth = GUI.depth;
         GUI.depth = 5; // Draw behind the existing tutorial/pause overlays.
 
-        float panelWidth = 230f * scale;
-        float panelHeight = 70f * scale;
-        float panelX = (Screen.width - panelWidth) * 0.5f;
-        float panelY = 9f * scale;
+        // The objective text occupies the center, and health icons are at top-left.
+        float panelWidth = 176f * scale;
+        float panelHeight = 56f * scale;
+        float panelX = Mathf.Max(4f, Screen.width - panelWidth - 12f * scale);
+        float panelY = 8f * scale;
 
         GUI.color = new Color(0.07f, 0.08f, 0.14f, 0.7f);
         GUI.DrawTexture(new Rect(panelX, panelY, panelWidth, panelHeight), Texture2D.whiteTexture);
 
         GUI.color = Color.white;
-        GUI.Label(new Rect(panelX, panelY + 3f * scale, panelWidth, 36f * scale),
+        GUI.Label(new Rect(panelX, panelY + 2f * scale, panelWidth, 32f * scale),
             "SCORE  " + needleManager.Score, scoreStyle);
-        GUI.Label(new Rect(panelX, panelY + 37f * scale, panelWidth, 24f * scale),
+        GUI.Label(new Rect(panelX, panelY + 31f * scale, panelWidth, 22f * scale),
             "BEST  " + sessionBestScore, bestStyle);
 
         GUI.color = previousColor;
