@@ -10,6 +10,7 @@ public class NeedleView : MonoBehaviour
     [SerializeField] private int tailNodes = 40;
     [SerializeField] private float tailSegmentLength = 0.2f;
     [SerializeField] private float tailSegmentWidth = 0.01f;
+    [SerializeField] private float threadGravity = 5f;
     [SerializeField] private float spriteRotationOffset = -90f;
     [SerializeField, Tooltip("Tip position as normalized coordinates within the visible needle sprite.")]
     private Vector2 needleTipNormalized = new Vector2(0.5f, 1f);
@@ -97,7 +98,7 @@ public class NeedleView : MonoBehaviour
             PositionNeedleHeadAt(tipWorldPosition);
         }
 
-        UpdateThreadNodesAlongPath(tipWorldPosition);
+        UpdateThreadNodesAlongPath(tipWorldPosition, deltaTime);
         RenderThread();
         lastMovementAngle = movementAngle;
     }
@@ -311,12 +312,12 @@ public class NeedleView : MonoBehaviour
         directionHistoryIndex = retainedCount % requestedSize;
     }
 
-    private void UpdateThreadNodesAlongPath(Vector2 tipWorldPosition)
+    private void UpdateThreadNodesAlongPath(Vector2 tipWorldPosition, float deltaTime)
     {
         Vector2 currentTail = GetNeedleTailPosition();
         if (!hasLastTipWorldPosition)
         {
-            ApplyThreadConstraints(currentTail);
+            ApplyThreadConstraints(currentTail, deltaTime);
             lastTipWorldPosition = tipWorldPosition;
             hasLastTipWorldPosition = true;
             return;
@@ -331,27 +332,32 @@ public class NeedleView : MonoBehaviour
         if (distance > stepSize)
         {
             int steps = Mathf.Clamp(Mathf.CeilToInt(distance / stepSize), 1, 48);
+            float stepDeltaTime = deltaTime / steps;
             for (int i = 1; i <= steps; i++)
             {
                 Vector2 sampleTip = Vector2.Lerp(lastTipWorldPosition, tipWorldPosition, i / (float)steps);
                 Vector2 sampleTail = currentTail - (tipWorldPosition - sampleTip);
-                ApplyThreadConstraints(sampleTail);
+                ApplyThreadConstraints(sampleTail, stepDeltaTime);
             }
         }
         else
         {
-            ApplyThreadConstraints(currentTail);
+            ApplyThreadConstraints(currentTail, deltaTime);
         }
 
         lastTipWorldPosition = tipWorldPosition;
         hasLastTipWorldPosition = true;
     }
 
-    private void ApplyThreadConstraints(Vector2 headNodePosition)
+    private void ApplyThreadConstraints(Vector2 headNodePosition, float deltaTime)
     {
         threadNodes[0] = headNodePosition;
+        float gravityOffset = threadGravity * deltaTime;
+
         for (int i = 1; i < threadNodes.Length; i++)
         {
+            threadNodes[i].y -= gravityOffset;
+
             float nodeAngle = Mathf.Atan2(
                 threadNodes[i - 1].y - threadNodes[i].y,
                 threadNodes[i - 1].x - threadNodes[i].x);
