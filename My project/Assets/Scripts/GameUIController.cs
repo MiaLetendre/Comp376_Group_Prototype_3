@@ -11,7 +11,7 @@ public sealed class GameUIController : MonoBehaviour
 
     private static GameUIController instance;
 
-    private const string GreenButtonHelpText = "Circle green buttons\nbefore they explode!";
+    private const string GreenButtonHelpText = "Slash green buttons\nbefore they explode!";
     // Other left-column tips sit at x=-185; shift this one left so the 2-line copy doesn't clip.
     private static readonly Vector2 GreenButtonHelpPosition = new Vector2(-205f, -220f);
     private static readonly Vector2 GreenButtonHelpSize = new Vector2(420f, 140f);
