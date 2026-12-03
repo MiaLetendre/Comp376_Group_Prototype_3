@@ -24,6 +24,7 @@ public sealed class GameUIController : MonoBehaviour
     [SerializeField] private TMP_Text deathScoreText;
     [SerializeField] private TMP_Text deathHighScoreText;
     [SerializeField] private TMP_Text greenButtonHelpText;
+    [SerializeField, Tooltip("In-game SCORE / BEST panel.")] private KDScoreAndCollectionHUD scoreDisplay;
 
     [Header("Levels")]
     [SerializeField] private LevelManager levelManager;
@@ -290,18 +291,15 @@ public sealed class GameUIController : MonoBehaviour
 
     private void SetScoreDisplayVisible(bool visible)
     {
-        if (needleManager == null)
-            return;
-
-        GetScoreDisplay().SetVisible(visible);
+        if (scoreDisplay != null)
+            scoreDisplay.SetVisible(visible);
     }
 
     private void UpdateDeathScoreDisplay()
     {
-        if (needleManager == null)
+        if (scoreDisplay == null)
             return;
 
-        KDScoreAndCollectionHUD scoreDisplay = GetScoreDisplay();
         if (deathScoreText != null)
             deathScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
         if (deathHighScoreText != null)
@@ -310,9 +308,8 @@ public sealed class GameUIController : MonoBehaviour
 
     private void UpdateLevelCompleteDisplay()
     {
-        if (needleManager != null)
+        if (scoreDisplay != null)
         {
-            KDScoreAndCollectionHUD scoreDisplay = GetScoreDisplay();
             scoreDisplay.GetBestScore(); // record the run in the session best
             if (levelCompleteScoreText != null)
                 levelCompleteScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
@@ -332,14 +329,6 @@ public sealed class GameUIController : MonoBehaviour
     {
         if (objectiveText != null)
             objectiveText.gameObject.SetActive(visible && CurrentLevel != null);
-    }
-
-    private KDScoreAndCollectionHUD GetScoreDisplay()
-    {
-        KDScoreAndCollectionHUD scoreDisplay = needleManager.GetComponent<KDScoreAndCollectionHUD>();
-        return scoreDisplay != null
-            ? scoreDisplay
-            : needleManager.gameObject.AddComponent<KDScoreAndCollectionHUD>();
     }
 
     private void SetGameplayVisualsVisible(bool visible)
