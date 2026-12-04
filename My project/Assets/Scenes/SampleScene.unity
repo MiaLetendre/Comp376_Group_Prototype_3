@@ -9549,9 +9549,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AudioManager
   buttonHitSound: {fileID: 8300000, guid: 4f4011e808d4918419f5130d93ed4711, type: 3}
-  buttonHitSoundVolume: 1.2
+  buttonHitSoundVolume: 3
   buttonDestroyedSound: {fileID: 8300000, guid: c838703f23cd78c4fb5ae4b1e34a02e8, type: 3}
-  buttonDestroyedSoundVolume: 3
+  buttonDestroyedSoundVolume: 5
   shieldRemovedSound: {fileID: 8300000, guid: b18a0ee6a6259dd46b35ba815eeeafa7, type: 3}
   shieldRemovedSoundVolume: 0.5
   nailDamagedSound: {fileID: 8300000, guid: 391f15e4f44c0a9459b7ea4de3610eb2, type: 3}
@@ -9561,7 +9561,7 @@ MonoBehaviour:
   uiButtonSound: {fileID: 8300000, guid: a0d1aa0f5429ba743812f7514847bb0b, type: 3}
   uiButtonSoundVolume: 0.9
   soundtrack: {fileID: 8300000, guid: 2e3b9d0a7f123374a9f68d2b3270dd35, type: 3}
-  soundtrackVolume: 1
+  soundtrackVolume: 0.1
 --- !u!82 &1482517451
 AudioSource:
   m_ObjectHideFlags: 0
