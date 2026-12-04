@@ -156,7 +156,7 @@ public abstract class Level : MonoBehaviour
 
     protected float HalfPlayWidth()
     {
-        // Stay inside the green board, with a small edge pad from PlayBounds.
+        // Full 16:9 reference width, with a small edge pad from PlayBounds.
         return PlayBounds.GetHalfWidth(cam);
     }
 
@@ -197,7 +197,7 @@ public abstract class Level : MonoBehaviour
     {
         float halfW = HalfPlayWidth();
         float minHalf = Mathf.Min(minLaneWidth * 0.5f, halfW);
-        float laneHalf = Mathf.Lerp(halfW * 0.9f, minHalf, difficulty);
+        float laneHalf = Mathf.Lerp(halfW, minHalf, difficulty);
         float maxCenter = Mathf.Max(0f, halfW - laneHalf);
         float noise = Mathf.PerlinNoise(ElapsedTime * LaneNoiseFrequency + 20f, 8.2f);
         float center = Mathf.Lerp(-maxCenter, maxCenter, noise);
@@ -312,7 +312,8 @@ public abstract class Level : MonoBehaviour
 
         float direction = PickDirection(obstacleSide);
         Quaternion rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
-        int randomXPos = Random.Range(-4, 4);
+        float halfW = HalfPlayWidth();
+        float randomXPos = Random.Range(-halfW, halfW);
         Vector3 spawnPosition = new Vector3(
             cam.transform.position.x + randomXPos,
             EntryEdge(direction) + direction * spawnAheadDistance,
