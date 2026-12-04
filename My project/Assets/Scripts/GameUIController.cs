@@ -97,6 +97,10 @@ public sealed class GameUIController : MonoBehaviour
             return;
         }
 
+        // Level scenes load asynchronously; show the objective once the level actually begins.
+        levelManager.LevelStarted -= OnLevelStarted;
+        levelManager.LevelStarted += OnLevelStarted;
+
         // Retry / Next Level reload the scene with a level queued; otherwise let the player choose.
         if (LevelManager.ConsumePendingLevel(out int pendingIndex) && levelManager.StartLevel(pendingIndex))
             SetPage(Page.Tutorial);
@@ -447,9 +451,17 @@ public sealed class GameUIController : MonoBehaviour
         SceneManager.LoadScene("Menu");
     }
 
+    private void OnLevelStarted(Level level)
+    {
+        SetObjectiveVisible(page == Page.Playing);
+    }
+
     private void OnDestroy()
     {
         if (instance == this) instance = null;
+
+        if (levelManager != null)
+            levelManager.LevelStarted -= OnLevelStarted;
 
         if (page != Page.Playing) UnfreezeGame();
     }
