@@ -4,21 +4,24 @@ using UnityEngine;
 /// <summary>
 /// Base class for every playable level. Owns button/obstacle spawning (formerly ButtonDrop)
 /// and exposes hooks so each level can define its own gameplay style and win/fail rules.
-/// Level objects live in the scene (inactive) and are started by <see cref="LevelManager"/>.
+/// Each level lives in its own scene, which <see cref="LevelManager"/> loads additively on top of the
+/// core scene and then binds to the core needle, button manager and camera.
 /// </summary>
 [DisallowMultipleComponent]
 public abstract class Level : MonoBehaviour
 {
-    [Header("Info")]
-    [SerializeField] private string displayName = "Level";
-    [SerializeField, TextArea] private string description;
+    /// <summary>Where things enter the screen. Top = they fall, Bottom = they rise, Both = random per spawn.</summary>
+    public enum SpawnSide { Top, Bottom, Both }
 
     [Header("Scene References")]
-    [SerializeField] protected NeedleManager needleManager;
-    [SerializeField] protected ButtonManager buttonManager;
-    [SerializeField] protected Camera cam;
-    [SerializeField, Tooltip("Parent for spawned obstacles.")]
+    [SerializeField, Tooltip("Parent for spawned obstacles (inside this level's scene).")]
     private Transform contentRoot;
+
+    [Header("Flow")]
+    [SerializeField, Tooltip("Edge buttons enter from. Bottom = buttons rise.")]
+    private SpawnSide buttonSide = SpawnSide.Top;
+    [SerializeField, Tooltip("Edge obstacles enter from. Bottom = obstacles rise.")]
+    private SpawnSide obstacleSide = SpawnSide.Top;
 
     [Header("Button Pool")]
     [SerializeField, Tooltip("Button prefabs this level may spawn.")]
@@ -56,7 +59,8 @@ public abstract class Level : MonoBehaviour
     [SerializeField] private Vector2 obstacleGravityRange = new Vector2(0.5f, 1.5f);
 
     [Header("Cleanup")]
-    [SerializeField] private float despawnBehindDistance = 10.5f;
+    [SerializeField, Tooltip("How far past the edge it is heading toward an object travels before it is removed.")]
+    private float despawnBehindDistance = 10.5f;
 
     private const float SpeedNoiseFrequency = 0.12f;
     private const float LaneNoiseFrequency = 0.05f;
@@ -67,12 +71,22 @@ public abstract class Level : MonoBehaviour
     private const float ButtonClearance = 0.6f;
     private const int MaxButtonGroupsPerFrame = 3;
 
-    private readonly List<GameObject> spawnedWalls = new List<GameObject>();
+    private struct SpawnedObstacle
+    {
+        public GameObject GameObject;
+        public Collider2D Collider;
+        public float Direction; // +1 falling, -1 rising
+    }
+
+    // Core-scene references: cross-scene links can't be serialized, so LevelManager binds them.
+    protected NeedleManager needleManager;
+    protected ButtonManager buttonManager;
+    protected Camera cam;
+
+    private readonly List<SpawnedObstacle> spawnedWalls = new List<SpawnedObstacle>();
     private float nextObstacleSpawnTime;
     private bool obstacleConfigErrorLogged;
 
-    public string DisplayName => displayName;
-    public string Description => description;
     public float ElapsedTime { get; private set; }
     public bool IsRunning { get; private set; }
 
@@ -93,6 +107,14 @@ public abstract class Level : MonoBehaviour
     {
         float t = rampDuration <= 0.01f ? 1f : Mathf.Clamp01(ElapsedTime / rampDuration);
         return Mathf.SmoothStep(0f, 1f, t);
+    }
+
+    /// <summary>Hands this level the core scene's shared objects. Called by LevelManager before Begin.</summary>
+    public void Bind(NeedleManager needle, ButtonManager buttons, Camera camera)
+    {
+        needleManager = needle;
+        buttonManager = buttons;
+        cam = camera;
     }
 
     public void Begin()
@@ -143,6 +165,28 @@ public abstract class Level : MonoBehaviour
         return cam.transform.position.y + cam.orthographicSize;
     }
 
+    protected float ViewBottom()
+    {
+        return cam.transform.position.y - cam.orthographicSize;
+    }
+
+    /// <summary>+1 = enters at the top and falls, -1 = enters at the bottom and rises.</summary>
+    protected static float PickDirection(SpawnSide side)
+    {
+        switch (side)
+        {
+            case SpawnSide.Bottom: return -1f;
+            case SpawnSide.Both: return Random.value < 0.5f ? 1f : -1f;
+            default: return 1f;
+        }
+    }
+
+    /// <summary>The screen edge an object travelling in <paramref name="direction"/> enters from.</summary>
+    protected float EntryEdge(float direction)
+    {
+        return direction > 0f ? ViewTop() : ViewBottom();
+    }
+
     private float EffectiveButtonSpawnLead()
     {
         // Keep buttons just above the top edge even at high speeds.
@@ -186,19 +230,20 @@ public abstract class Level : MonoBehaviour
     {
         if (room <= 0) return false;
 
-        float minSpawnY = ViewTop() + EffectiveButtonSpawnLead();
+        float direction = PickDirection(buttonSide);
         float gap = Mathf.Lerp(easyButtonGap, hardButtonGap, difficulty);
         gap += Random.Range(0f, Mathf.Lerp(easyButtonJitter, hardButtonJitter, difficulty));
 
         GetOpenLane(difficulty, out float openLeft, out float openRight);
-        // Always place at/above the top of the screen, never into the visible middle.
-        float y = minSpawnY + Random.Range(0f, Mathf.Max(minButtonGap, gap));
+        // Always place just beyond the entry edge, never into the visible middle.
+        float y = EntryEdge(direction) +
+                  direction * (EffectiveButtonSpawnLead() + Random.Range(0f, Mathf.Max(minButtonGap, gap)));
         if (!TryPickButtonX(openLeft, openRight, y, false, 0f, out float x))
         {
             return false;
         }
 
-        SpawnButtonAt(x, y);
+        SpawnButtonAt(x, y, direction);
 
         float pairChance = Mathf.Lerp(easyPairChance, hardPairChance, difficulty);
         if (room >= 2 && Random.value < pairChance)
@@ -206,17 +251,17 @@ public abstract class Level : MonoBehaviour
             float pairY = y + Random.Range(-0.15f, 0.15f);
             if (TryPickButtonX(openLeft, openRight, pairY, true, x, out float pairX))
             {
-                SpawnButtonAt(pairX, pairY);
+                SpawnButtonAt(pairX, pairY, direction);
             }
         }
 
         return true;
     }
 
-    private void SpawnButtonAt(float offsetX, float y)
+    private void SpawnButtonAt(float offsetX, float y, float direction)
     {
         Vector2 spawnPos = new Vector2(cam.transform.position.x + offsetX, y);
-        buttonManager.SpawnRandomButton(spawnPos, buttonPool, buttonGravityRange);
+        buttonManager.SpawnRandomButton(spawnPos, buttonPool, buttonGravityRange, direction);
     }
 
     private bool TryPickButtonX(float openLeft, float openRight, float y, bool avoidOther, float avoidOffsetX, out float offsetX)
@@ -257,7 +302,7 @@ public abstract class Level : MonoBehaviour
         GameObject obstaclePrefab = PickObstaclePrefab();
         if (obstaclePrefab == null)
         {
-            LogObstacleConfigError($"No valid obstacle prefabs are configured on level '{displayName}'.");
+            LogObstacleConfigError($"No valid obstacle prefabs are configured on level '{name}'.");
             return;
         }
 
@@ -265,26 +310,28 @@ public abstract class Level : MonoBehaviour
         gap += Random.Range(0f, wallGapJitter);
         nextObstacleSpawnTime = ElapsedTime + Mathf.Max(minWallGap, gap) / Mathf.Max(ScrollSpeed(), 0.1f);
 
+        float direction = PickDirection(obstacleSide);
         Quaternion rotation = Quaternion.Euler(0f, 0f, Random.Range(0f, 360f));
         int randomXPos = Random.Range(-4, 4);
         Vector3 spawnPosition = new Vector3(
             cam.transform.position.x + randomXPos,
-            ViewTop() + spawnAheadDistance,
+            EntryEdge(direction) + direction * spawnAheadDistance,
             0f);
         GameObject obstacle = Instantiate(obstaclePrefab, spawnPosition, rotation, contentRoot);
 
         Rigidbody2D body = obstacle.GetComponent<Rigidbody2D>();
         if (body != null)
         {
-            body.gravityScale *= Random.Range(obstacleGravityRange.x, obstacleGravityRange.y);
+            body.gravityScale *= Random.Range(obstacleGravityRange.x, obstacleGravityRange.y) * direction;
         }
 
-        // Shift up so the obstacle's bottom edge sits at the spawn line.
+        // Shift so the obstacle's leading edge (bottom when falling, top when rising) sits at the spawn line.
         Collider2D obstacleCollider = obstacle.GetComponentInChildren<Collider2D>();
         if (obstacleCollider != null)
         {
+            float leadingEdge = direction > 0f ? obstacleCollider.bounds.min.y : obstacleCollider.bounds.max.y;
             Vector3 position = obstacle.transform.position;
-            position.y += spawnPosition.y - obstacleCollider.bounds.min.y;
+            position.y += spawnPosition.y - leadingEdge;
             obstacle.transform.position = position;
         }
 
@@ -298,7 +345,12 @@ public abstract class Level : MonoBehaviour
             LogObstacleConfigError($"Obstacle prefab '{obstaclePrefab.name}' is missing a Wall component.");
         }
 
-        spawnedWalls.Add(obstacle);
+        spawnedWalls.Add(new SpawnedObstacle
+        {
+            GameObject = obstacle,
+            Collider = obstacleCollider,
+            Direction = direction,
+        });
     }
 
     private GameObject PickObstaclePrefab()
@@ -327,10 +379,10 @@ public abstract class Level : MonoBehaviour
     {
         for (int i = 0; i < spawnedWalls.Count; i++)
         {
-            GameObject wall = spawnedWalls[i];
+            GameObject wall = spawnedWalls[i].GameObject;
             if (wall == null) continue;
 
-            Collider2D wallCollider = wall.GetComponentInChildren<Collider2D>();
+            Collider2D wallCollider = spawnedWalls[i].Collider;
             Vector2 center = wallCollider != null ? wallCollider.bounds.center : (Vector2)wall.transform.position;
             Vector2 half = wallCollider != null
                 ? wallCollider.bounds.extents + Vector3.one * padding
@@ -347,23 +399,40 @@ public abstract class Level : MonoBehaviour
 
     private void CleanupBehindCamera()
     {
-        float cutoff = cam.transform.position.y - cam.orthographicSize - despawnBehindDistance;
-        buttonManager.DespawnButtonsBelow(cutoff);
+        // Each object is removed once it passes the edge it is moving toward.
+        float bottomCutoff = ViewBottom() - despawnBehindDistance;
+        float topCutoff = ViewTop() + despawnBehindDistance;
+        buttonManager.DespawnButtonsPastExit(bottomCutoff, topCutoff);
 
         for (int i = spawnedWalls.Count - 1; i >= 0; i--)
         {
-            GameObject wall = spawnedWalls[i];
+            SpawnedObstacle spawned = spawnedWalls[i];
+            GameObject wall = spawned.GameObject;
             if (wall == null)
             {
                 spawnedWalls.RemoveAt(i);
                 continue;
             }
 
-            Collider2D wallCollider = wall.GetComponentInChildren<Collider2D>();
-            float bottom = wallCollider != null
-                ? wallCollider.bounds.min.y
-                : wall.transform.position.y - wall.transform.localScale.y * 0.5f;
-            if (bottom < cutoff)
+            Collider2D wallCollider = spawned.Collider;
+            bool rising = spawned.Direction < 0f;
+            bool gone;
+            if (rising)
+            {
+                float top = wallCollider != null
+                    ? wallCollider.bounds.max.y
+                    : wall.transform.position.y + wall.transform.localScale.y * 0.5f;
+                gone = top > topCutoff;
+            }
+            else
+            {
+                float bottom = wallCollider != null
+                    ? wallCollider.bounds.min.y
+                    : wall.transform.position.y - wall.transform.localScale.y * 0.5f;
+                gone = bottom < bottomCutoff;
+            }
+
+            if (gone)
             {
                 Destroy(wall);
                 spawnedWalls.RemoveAt(i);

@@ -242,13 +242,14 @@ public class ButtonManager : MonoBehaviour
         }
     }
 
-    // The active Level supplies which prefabs may spawn and how fast they fall.
-    public void SpawnRandomButton(Vector2 position, IReadOnlyList<ButtonCollector> pool, Vector2 gravityRange)
+    // The active Level supplies which prefabs may spawn, how fast they move, and which way
+    // (direction +1 = falls, -1 = rises).
+    public void SpawnRandomButton(Vector2 position, IReadOnlyList<ButtonCollector> pool, Vector2 gravityRange, float direction = 1f)
     {
         ButtonCollector selectedButtonType = PickRandomButton(pool);
         if (selectedButtonType != null)
         {
-            SpawnButton(position, selectedButtonType, gravityRange);
+            SpawnButton(position, selectedButtonType, gravityRange, direction);
         }
     }
 
@@ -329,7 +330,7 @@ public class ButtonManager : MonoBehaviour
         return 1f;
     }
 
-    private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType, Vector2 gravityRange)
+    private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType, Vector2 gravityRange, float direction)
     {
         // Instantiate the selected prefab and initialize its collector and spawn-specific behaviors.
         Transform parent = buttonParent != null ? buttonParent : needleManager != null ? needleManager.transform : transform;
@@ -350,7 +351,7 @@ public class ButtonManager : MonoBehaviour
         Rigidbody2D body = newButton.GetComponent<Rigidbody2D>();
         if (body != null)
         {
-            body.gravityScale *= Random.Range(gravityRange.x, gravityRange.y);
+            body.gravityScale *= Random.Range(gravityRange.x, gravityRange.y) * direction;
         }
 
 
@@ -373,7 +374,9 @@ public class ButtonManager : MonoBehaviour
         activeButtonCountsByType[collector.Type] = GetActiveButtonCountByType(collector.Type) + 1;
     }
 
-    public void DespawnButtonsBelow(float worldY)
+    // Removes buttons that have left the screen through the edge they are moving toward:
+    // falling buttons below bottomCutoff, rising (negative gravity) buttons above topCutoff.
+    public void DespawnButtonsPastExit(float bottomCutoff, float topCutoff)
     {
         if (buttons == null || buttons.Count == 0) return;
 
@@ -387,7 +390,10 @@ public class ButtonManager : MonoBehaviour
                 continue;
             }
 
-            if (button.transform.position.y < worldY)
+            Rigidbody2D body = button.GetComponent<Rigidbody2D>();
+            bool rising = body != null && body.gravityScale < 0f;
+            float y = button.transform.position.y;
+            if (rising ? y > topCutoff : y < bottomCutoff)
             {
                 RemoveAndDestroyButton(button);
             }

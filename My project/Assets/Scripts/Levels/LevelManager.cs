@@ -1,19 +1,43 @@
+using System;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 /// <summary>
-/// Holds the scene's levels (kept inactive until chosen) and starts the selected one.
-/// The pending index survives a scene reload so Retry / Next Level can skip the select page.
+/// Lives in the core gameplay scene. Each level is its own scene (holding a <see cref="Level"/> root)
+/// that is loaded additively on top of the core scene and handed the shared core references.
+/// The pending index survives a core scene reload so Retry / Next Level can skip the select page.
 /// </summary>
 [DisallowMultipleComponent]
 public class LevelManager : MonoBehaviour
 {
-    [SerializeField] private Level[] levels;
+    [Serializable]
+    public class LevelEntry
+    {
+        [SerializeField] private string displayName = "Level";
+        [SerializeField, TextArea] private string description;
+        [SerializeField, Tooltip("Name of the level scene. It must be listed in Build Settings.")]
+        private string sceneName;
+
+        public string DisplayName => displayName;
+        public string Description => description;
+        public string SceneName => sceneName;
+    }
+
+    [SerializeField] private LevelEntry[] levelScenes;
+
+    [Header("Core References (handed to each level when its scene loads)")]
+    [SerializeField] private NeedleManager needleManager;
+    [SerializeField] private ButtonManager buttonManager;
+    [SerializeField] private Camera cam;
 
     private static int pendingLevelIndex = -1;
 
+    /// <summary>Raised once a level scene has loaded and its level has begun.</summary>
+    public event Action<Level> LevelStarted;
+
     public Level CurrentLevel { get; private set; }
     public int CurrentIndex { get; private set; } = -1;
-    public int LevelCount => levels != null ? levels.Length : 0;
+    public int LevelCount => levelScenes != null ? levelScenes.Length : 0;
     public bool HasNextLevel => CurrentIndex >= 0 && CurrentIndex + 1 < LevelCount;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -22,41 +46,82 @@ public class LevelManager : MonoBehaviour
         pendingLevelIndex = -1;
     }
 
-    private void Awake()
+    public LevelEntry GetEntry(int index)
     {
-        // Only the started level should be active.
-        for (int i = 0; i < LevelCount; i++)
-        {
-            if (levels[i] != null && levels[i] != CurrentLevel)
-                levels[i].gameObject.SetActive(false);
-        }
+        return index >= 0 && index < LevelCount ? levelScenes[index] : null;
     }
 
-    public Level GetLevel(int index)
-    {
-        return index >= 0 && index < LevelCount ? levels[index] : null;
-    }
-
+    /// <summary>Loads the level's scene additively; the level begins once loading completes.</summary>
     public bool StartLevel(int index)
     {
-        Level level = GetLevel(index);
-        if (level == null)
+        LevelEntry entry = GetEntry(index);
+        if (entry == null || string.IsNullOrEmpty(entry.SceneName))
         {
-            Debug.LogError($"No level configured at index {index}.", this);
+            Debug.LogError($"No level scene configured at index {index}.", this);
             return false;
         }
 
-        for (int i = 0; i < LevelCount; i++)
+        if (CurrentIndex >= 0)
         {
-            if (levels[i] != null && i != index)
-                levels[i].gameObject.SetActive(false);
+            Debug.LogError("A level is already running; reload the core scene to start another.", this);
+            return false;
+        }
+
+        Scene loaded = SceneManager.GetSceneByName(entry.SceneName);
+        if (loaded.IsValid() && loaded.isLoaded)
+        {
+            CurrentIndex = index;
+            BeginLevelIn(loaded);
+            return true;
+        }
+
+        if (!Application.CanStreamedLevelBeLoaded(entry.SceneName))
+        {
+            Debug.LogError($"Level scene '{entry.SceneName}' is not in Build Settings.", this);
+            return false;
         }
 
         CurrentIndex = index;
-        CurrentLevel = level;
-        level.gameObject.SetActive(true);
-        level.Begin();
+        string sceneName = entry.SceneName;
+        AsyncOperation load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
+        load.completed += _ => BeginLevelIn(SceneManager.GetSceneByName(sceneName));
         return true;
+    }
+
+    private void BeginLevelIn(Scene scene)
+    {
+        // The core scene was reloaded while this level was still loading: drop the orphan.
+        if (this == null)
+        {
+            if (scene.IsValid() && scene.isLoaded)
+                SceneManager.UnloadSceneAsync(scene);
+            return;
+        }
+
+        Level level = FindLevelIn(scene);
+        if (level == null)
+        {
+            Debug.LogError($"Level scene '{scene.name}' has no Level component on its root objects.", this);
+            return;
+        }
+
+        level.Bind(needleManager, buttonManager, cam);
+        CurrentLevel = level;
+        level.Begin();
+        LevelStarted?.Invoke(level);
+    }
+
+    private static Level FindLevelIn(Scene scene)
+    {
+        if (!scene.IsValid() || !scene.isLoaded) return null;
+
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            Level level = root.GetComponentInChildren<Level>(true);
+            if (level != null) return level;
+        }
+
+        return null;
     }
 
     public void StopCurrentLevel()

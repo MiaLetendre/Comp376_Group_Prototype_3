@@ -29,13 +29,13 @@ public class LevelSelectButton : MonoBehaviour, IPointerEnterHandler, IPointerEx
 
     private void OnEnable()
     {
-        Level level = levelManager != null ? levelManager.GetLevel(levelIndex) : null;
-        if (level == null) return;
+        LevelManager.LevelEntry entry = levelManager != null ? levelManager.GetEntry(levelIndex) : null;
+        if (entry == null) return;
 
         if (nameLabel != null)
-            nameLabel.text = $"{levelIndex + 1}. {level.DisplayName}";
+            nameLabel.text = $"{levelIndex + 1}. {entry.DisplayName}";
         if (descriptionLabel != null)
-            descriptionLabel.text = level.Description;
+            descriptionLabel.text = entry.Description;
     }
 
     private void OnDisable()
