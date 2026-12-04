@@ -5,7 +5,6 @@ using UnityEngine;
 /// and briefly knocks it (and the sewing point) away.
 /// </summary>
 [DisallowMultipleComponent]
-[RequireComponent(typeof(BoxCollider2D))]
 public class Wall : MonoBehaviour
 {
     [SerializeField] int damage = 1;
