@@ -95,15 +95,24 @@ public sealed class AudioManager : MonoBehaviour
         Play(uiButtonSound, uiButtonSoundVolume);
     }
 
+    /// <summary>Plays the default soundtrack (no-op if it is already playing).</summary>
     public void StartSoundtrack()
     {
-        if (soundtrack == null || soundtrackSource == null)
+        PlayMusic(soundtrack);
+    }
+
+    /// <summary>Puts a clip into the music slot and loops it; keeps playing if it is already the current track.</summary>
+    public void PlayMusic(AudioClip clip)
+    {
+        if (clip == null || soundtrackSource == null)
             return;
 
-        soundtrackSource.clip = soundtrack;
+        if (soundtrackSource.clip == clip && soundtrackSource.isPlaying)
+            return;
+
+        soundtrackSource.clip = clip;
         soundtrackSource.loop = true;
-        if (!soundtrackSource.isPlaying)
-            soundtrackSource.Play();
+        soundtrackSource.Play();
     }
 
     public void StopSoundtrack()

@@ -17,10 +17,16 @@ public class LevelManager : MonoBehaviour
         [SerializeField, TextArea] private string description;
         [SerializeField, Tooltip("Name of the level scene. It must be listed in Build Settings.")]
         private string sceneName;
+        [SerializeField, Tooltip("Optional music for this level. Leave empty to keep the current track.")]
+        private AudioClip music;
+        [SerializeField, Tooltip("Start/tutorial screen shown before this level. Child of the main UI canvas.")]
+        private GameObject tutorialPage;
 
         public string DisplayName => displayName;
         public string Description => description;
         public string SceneName => sceneName;
+        public AudioClip Music => music;
+        public GameObject TutorialPage => tutorialPage;
     }
 
     [SerializeField] private LevelEntry[] levelScenes;
@@ -108,6 +114,11 @@ public class LevelManager : MonoBehaviour
         level.Bind(needleManager, buttonManager, cam);
         CurrentLevel = level;
         level.Begin();
+
+        AudioClip music = GetEntry(CurrentIndex)?.Music;
+        if (music != null && AudioManager.Instance != null)
+            AudioManager.Instance.PlayMusic(music);
+
         LevelStarted?.Invoke(level);
     }
 

@@ -105,10 +105,25 @@ public sealed class GameUIController : MonoBehaviour
         if (LevelManager.ConsumePendingLevel(out int pendingIndex) && levelManager.StartLevel(pendingIndex))
             SetPage(Page.Tutorial);
         else
+        {
+            // Back on the select page: revert from any level music to the default soundtrack.
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.StartSoundtrack();
             SetPage(Page.LevelSelect);
+        }
     }
 
     private Level CurrentLevel => levelManager != null ? levelManager.CurrentLevel : null;
+
+    // The current level's own start screen, or the shared tutorialPage if none is assigned.
+    private GameObject ActiveTutorialPage
+    {
+        get
+        {
+            LevelManager.LevelEntry entry = levelManager != null ? levelManager.GetEntry(levelManager.CurrentIndex) : null;
+            return entry != null && entry.TutorialPage != null ? entry.TutorialPage : tutorialPage;
+        }
+    }
 
     private void Update()
     {
@@ -156,7 +171,7 @@ public sealed class GameUIController : MonoBehaviour
     private void LateUpdate()
     {
         bool anyPageActive =
-            (tutorialPage != null && tutorialPage.activeInHierarchy) ||
+            page == Page.Tutorial ||
             (pausePage != null && pausePage.activeInHierarchy) ||
             (howToPlayPage != null && howToPlayPage.activeInHierarchy) ||
             (deathPage != null && deathPage.activeInHierarchy) ||
@@ -270,7 +285,7 @@ public sealed class GameUIController : MonoBehaviour
 
     private void UpdatePageVisibility()
     {
-        SetPageActive(tutorialPage, page == Page.Tutorial);
+        SetPageActive(ActiveTutorialPage, page == Page.Tutorial);
         SetPageActive(pausePage, page == Page.Pause);
         SetPageActive(howToPlayPage, page == Page.HowToPlay);
         SetPageActive(deathPage, page == Page.Death);
