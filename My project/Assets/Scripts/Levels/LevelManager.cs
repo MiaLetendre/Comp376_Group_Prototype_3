@@ -37,6 +37,7 @@ public class LevelManager : MonoBehaviour
     [SerializeField] private Camera cam;
 
     private static int pendingLevelIndex = -1;
+    private int loadGeneration;
 
     /// <summary>Raised once a level scene has loaded and its level has begun.</summary>
     public event Action<Level> LevelStarted;
@@ -77,7 +78,7 @@ public class LevelManager : MonoBehaviour
         if (loaded.IsValid() && loaded.isLoaded)
         {
             CurrentIndex = index;
-            BeginLevelIn(loaded);
+            BeginLevelIn(loaded, loadGeneration);
             return true;
         }
 
@@ -89,15 +90,16 @@ public class LevelManager : MonoBehaviour
 
         CurrentIndex = index;
         string sceneName = entry.SceneName;
+        int generation = loadGeneration;
         AsyncOperation load = SceneManager.LoadSceneAsync(sceneName, LoadSceneMode.Additive);
-        load.completed += _ => BeginLevelIn(SceneManager.GetSceneByName(sceneName));
+        load.completed += _ => BeginLevelIn(SceneManager.GetSceneByName(sceneName), generation);
         return true;
     }
 
-    private void BeginLevelIn(Scene scene)
+    private void BeginLevelIn(Scene scene, int generation)
     {
-        // The core scene was reloaded while this level was still loading: drop the orphan.
-        if (this == null)
+        // Cancelled, destroyed, or core reloaded while this level was still loading: drop the orphan.
+        if (this == null || generation != loadGeneration || CurrentIndex < 0)
         {
             if (scene.IsValid() && scene.isLoaded)
                 SceneManager.UnloadSceneAsync(scene);
@@ -139,6 +141,36 @@ public class LevelManager : MonoBehaviour
     {
         if (CurrentLevel != null)
             CurrentLevel.Stop();
+    }
+
+    /// <summary>
+    /// Stops and unloads the additive level scene so the player can return to level select
+    /// without reloading the whole core scene.
+    /// </summary>
+    public void UnloadCurrentLevel()
+    {
+        // Invalidate any in-flight additive loads so they unload instead of starting.
+        loadGeneration++;
+
+        Scene levelScene = default;
+        bool hasLevelScene = false;
+
+        if (CurrentLevel != null)
+        {
+            levelScene = CurrentLevel.gameObject.scene;
+            hasLevelScene = levelScene.IsValid();
+            CurrentLevel.Stop();
+            CurrentLevel = null;
+        }
+
+        CurrentIndex = -1;
+
+        if (hasLevelScene &&
+            levelScene.isLoaded &&
+            levelScene != gameObject.scene)
+        {
+            SceneManager.UnloadSceneAsync(levelScene);
+        }
     }
 
     /// <summary>Queue a level to auto-start after the next scene load (-1 shows the select page).</summary>

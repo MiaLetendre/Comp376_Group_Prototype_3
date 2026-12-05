@@ -11,7 +11,7 @@ public sealed class GameUIController : MonoBehaviour
 
     private static GameUIController instance;
 
-    private const string GreenButtonHelpText = "Slash green buttons\nbefore they explode!";
+    private const string GreenButtonHelpText = "Circle the red buttons WITHOUT TOUCHING THEM!";
     // Other left-column tips sit at x=-185; shift this one left so the 2-line copy doesn't clip.
     private static readonly Vector2 GreenButtonHelpPosition = new Vector2(-205f, -220f);
     private static readonly Vector2 GreenButtonHelpSize = new Vector2(420f, 140f);
@@ -46,6 +46,7 @@ public sealed class GameUIController : MonoBehaviour
     private bool watchForDeath;
     private bool wasNeedleManagerEnabled;
     private bool reloading;
+    private GameObject backToLevelSelectButton;
     
     private float previousTimeScale = 1f;
 
@@ -73,6 +74,8 @@ public sealed class GameUIController : MonoBehaviour
         if (page != Page.Playing)
             UnfreezeGame();
         page = Page.Playing;
+
+        EnsureBackToLevelSelectButton();
 
         needleManager = FindFirstObjectByType<NeedleManager>();
         threadLine = needleManager != null ? needleManager.GetComponent<LineRenderer>() : null;
@@ -154,11 +157,14 @@ public sealed class GameUIController : MonoBehaviour
         Keyboard keys = Keyboard.current;
         if (keys == null) return;
 
-        if (keys.escapeKey.wasPressedThisFrame)
+        if (keys.pKey.wasPressedThisFrame)
         {
             if (page == Page.Playing) SetPage(Page.Pause);
-            else if (page == Page.Tutorial) CloseTutorial();
             else if (page == Page.Pause) Resume();
+        }
+        else if (keys.escapeKey.wasPressedThisFrame)
+        {
+            if (page == Page.Tutorial) CloseTutorial();
             else if (page == Page.HowToPlay) CloseHowToPlay();
         }
         else if (page == Page.Tutorial &&
@@ -285,12 +291,169 @@ public sealed class GameUIController : MonoBehaviour
 
     private void UpdatePageVisibility()
     {
-        SetPageActive(ActiveTutorialPage, page == Page.Tutorial);
+        // Always clear every level tutorial first. Soft-returning to Level Select can leave
+        // a previous level's page active if we only toggle ActiveTutorialPage.
+        HideAllTutorialPages();
+        if (page == Page.Tutorial)
+        {
+            SetPageActive(ActiveTutorialPage, true);
+        }
+
         SetPageActive(pausePage, page == Page.Pause);
         SetPageActive(howToPlayPage, page == Page.HowToPlay);
         SetPageActive(deathPage, page == Page.Death);
         SetPageActive(levelSelectPage, page == Page.LevelSelect);
         SetPageActive(levelCompletePage, page == Page.LevelComplete);
+        UpdateBackToLevelSelectButton();
+    }
+
+    private void HideAllTutorialPages()
+    {
+        SetPageActive(tutorialPage, false);
+
+        if (levelManager == null)
+        {
+            return;
+        }
+
+        for (int i = 0; i < levelManager.LevelCount; i++)
+        {
+            LevelManager.LevelEntry entry = levelManager.GetEntry(i);
+            if (entry != null)
+            {
+                SetPageActive(entry.TutorialPage, false);
+            }
+        }
+    }
+
+    private void EnsureBackToLevelSelectButton()
+    {
+        if (backToLevelSelectButton != null)
+        {
+            return;
+        }
+
+        Transform parent = transform.parent != null ? transform.parent : transform;
+        backToLevelSelectButton = new GameObject(
+            "BackToLevelSelect",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(Button));
+
+        RectTransform root = backToLevelSelectButton.GetComponent<RectTransform>();
+        root.SetParent(parent, false);
+        root.SetAsLastSibling();
+        root.anchorMin = new Vector2(0f, 1f);
+        root.anchorMax = new Vector2(0f, 1f);
+        root.pivot = new Vector2(0f, 1f);
+        // Inset from the corner so it sits in the upper-left area, not flush with the edge.
+        root.anchoredPosition = new Vector2(72f, -58f);
+        root.sizeDelta = new Vector2(210f, 40f);
+        root.localScale = Vector3.one;
+
+        Image image = backToLevelSelectButton.GetComponent<Image>();
+        image.color = new Color(0f, 0f, 0f, 0.655f);
+        image.raycastTarget = true;
+        Image styleSource = FindExistingMenuButtonImage();
+        if (styleSource != null)
+        {
+            image.sprite = styleSource.sprite;
+            image.type = styleSource.type;
+            image.preserveAspect = styleSource.preserveAspect;
+        }
+
+        Button button = backToLevelSelectButton.GetComponent<Button>();
+        button.targetGraphic = image;
+        button.transition = Selectable.Transition.ColorTint;
+        ColorBlock colors = button.colors;
+        colors.normalColor = Color.white;
+        colors.highlightedColor = new Color(0.96f, 0.96f, 0.96f, 1f);
+        colors.pressedColor = new Color(0.78f, 0.78f, 0.78f, 1f);
+        colors.selectedColor = new Color(0.96f, 0.96f, 0.96f, 1f);
+        colors.fadeDuration = 0.1f;
+        button.colors = colors;
+        button.onClick.AddListener(ShowLevelSelect);
+
+        GameObject labelObject = new GameObject(
+            "Label",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(TextMeshProUGUI));
+        RectTransform labelRect = labelObject.GetComponent<RectTransform>();
+        labelRect.SetParent(root, false);
+        labelRect.anchorMin = Vector2.zero;
+        labelRect.anchorMax = Vector2.one;
+        labelRect.offsetMin = new Vector2(8f, 2f);
+        labelRect.offsetMax = new Vector2(-8f, -2f);
+
+        TextMeshProUGUI label = labelObject.GetComponent<TextMeshProUGUI>();
+        label.text = "Back to level selection";
+        label.fontSize = 15f;
+        label.fontStyle = FontStyles.Normal;
+        label.alignment = TextAlignmentOptions.Center;
+        label.color = new Color(0.953f, 0.692f, 0.972f, 1f);
+        label.enableWordWrapping = true;
+        label.overflowMode = TextOverflowModes.Ellipsis;
+        label.raycastTarget = false;
+
+        TMP_Text styleText = greenButtonHelpText != null ? greenButtonHelpText : objectiveText;
+        if (styleText == null && howToPlayPage != null)
+        {
+            styleText = howToPlayPage.GetComponentInChildren<TMP_Text>(true);
+        }
+
+        if (styleText != null)
+        {
+            label.font = styleText.font;
+            label.fontSharedMaterial = styleText.fontSharedMaterial;
+        }
+        else if (TMP_Settings.defaultFontAsset != null)
+        {
+            label.font = TMP_Settings.defaultFontAsset;
+        }
+
+        backToLevelSelectButton.SetActive(false);
+    }
+
+    private Image FindExistingMenuButtonImage()
+    {
+        GameObject[] pages = { howToPlayPage, pausePage, levelSelectPage, deathPage };
+        for (int p = 0; p < pages.Length; p++)
+        {
+            if (pages[p] == null)
+            {
+                continue;
+            }
+
+            Button[] buttons = pages[p].GetComponentsInChildren<Button>(true);
+            for (int i = 0; i < buttons.Length; i++)
+            {
+                Image image = buttons[i] != null ? buttons[i].targetGraphic as Image : null;
+                if (image != null && image.sprite != null)
+                {
+                    return image;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private void UpdateBackToLevelSelectButton()
+    {
+        EnsureBackToLevelSelectButton();
+        if (backToLevelSelectButton == null)
+        {
+            return;
+        }
+
+        // Only on the level start/how-to screen after picking a level — not Button Overview or other pages.
+        bool show = page == Page.Tutorial;
+        if (backToLevelSelectButton.activeSelf != show)
+        {
+            backToLevelSelectButton.SetActive(show);
+        }
     }
 
     private static void SetPageActive(GameObject pageObject, bool active)
@@ -383,14 +546,26 @@ public sealed class GameUIController : MonoBehaviour
         SetPage(Page.Tutorial);
     }
 
-    //Begins Game
+    // Back from the button-info screen to wherever it was opened (pause, tutorial, etc.).
     public void CloseHowToPlay()
     {
         if (page != Page.HowToPlay)
             return;
-    
-        SetPage(Page.Playing);
 
+        Page returnTo = howToPlayReturn;
+        if (returnTo == Page.HowToPlay)
+            returnTo = Page.Playing;
+
+        SetPage(returnTo);
+    }
+
+    // Begin from the button-info screen — start / resume gameplay.
+    public void BeginHowToPlay()
+    {
+        if (page != Page.HowToPlay)
+            return;
+
+        SetPage(Page.Playing);
     }
 
     public void ShowHowToPlay()
@@ -400,7 +575,6 @@ public sealed class GameUIController : MonoBehaviour
 
         howToPlayReturn = page;
         SetPage(Page.HowToPlay);
-
     }
 
     
@@ -442,7 +616,24 @@ public sealed class GameUIController : MonoBehaviour
 
     public void ShowLevelSelect()
     {
-        ReloadWithPendingLevel(-1);
+        // Soft return: unload the level in place so we never flash gameplay UI or hitch on a full reload.
+        if (levelManager != null)
+        {
+            levelManager.UnloadCurrentLevel();
+        }
+
+        if (needleManager != null)
+        {
+            needleManager.ResetRunState();
+        }
+
+        if (AudioManager.Instance != null)
+        {
+            AudioManager.Instance.StartSoundtrack();
+        }
+
+        watchForDeath = false;
+        SetPage(Page.LevelSelect);
     }
 
     // Kept for existing Restart buttons wired in the scene.
@@ -454,7 +645,16 @@ public sealed class GameUIController : MonoBehaviour
     private void ReloadWithPendingLevel(int levelIndex)
     {
         LevelManager.SetPendingLevel(levelIndex);
-        SetPage(Page.Playing);
+        // Hide gameplay chrome immediately — never flash hearts/score during a reload.
+        SetHealthDisplayVisible(false);
+        SetScoreDisplayVisible(false);
+        SetGameplayVisualsVisible(false);
+        SetObjectiveVisible(false);
+        if (backToLevelSelectButton != null)
+        {
+            backToLevelSelectButton.SetActive(false);
+        }
+
         // The load completes next frame; don't re-detect death/completion before then.
         reloading = true;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
