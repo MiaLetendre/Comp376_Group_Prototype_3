@@ -176,12 +176,13 @@ MonoBehaviour:
   - {fileID: 7220236463208998675, guid: bf70e2edb7c94f3aa31109123c71e830, type: 3}
   - {fileID: 7220236463208998675, guid: 9f54ca7e144a49c0af4d7d6e8c7126b4, type: 3}
   - {fileID: 7220236463208998675, guid: 6c77e0e4d32c45cbbd4c65929e12a79f, type: 3}
+  maxActiveObstacles: 4
   spawnAheadDistance: 12
   minWallGap: 1.15
   easyWallGap: 3.8
   hardWallGap: 1.35
   wallGapJitter: 1.5
-  obstacleGravityRange: {x: 0.5, y: 1.5}
+  obstacleGravityRange: {x: 0.4, y: 0.8}
   despawnBehindDistance: 10.5
   targetScore: 150
 --- !u!4 &239267640

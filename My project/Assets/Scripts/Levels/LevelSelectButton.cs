@@ -1,6 +1,6 @@
-using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
 
 /// <summary>
 /// One entry on the Level Select page. Wire the Button's OnClick to <see cref="Select"/> in the Inspector.
@@ -9,33 +9,41 @@ using UnityEngine.EventSystems;
 public class LevelSelectButton : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
 {
     [SerializeField] private GameUIController ui;
-    [SerializeField] private LevelManager levelManager;
     [SerializeField, Min(0)] private int levelIndex;
-    [SerializeField] private TMP_Text nameLabel;
-    [SerializeField, Tooltip("Optional.")] private TMP_Text descriptionLabel;
 
     [Header("Hover")]
     [SerializeField, Min(1f), Tooltip("Scale multiplier while hovered.")] private float hoverScale = 1.1f;
     [SerializeField, Min(0.01f), Tooltip("How quickly the button grows/shrinks.")] private float scaleSpeed = 12f;
 
+    [Header("Completion Look")]
+    [SerializeField, Tooltip("The level's picture. Shown near-black until the level is completed this session.")]
+    private Image image;
+    [SerializeField] private Color uncompletedColor = new Color(0.08f, 0.08f, 0.08f, 1f);
+
     private Vector3 baseScale;
     private Vector3 targetScale;
+    private Color normalColor = Color.white;
+
+    private void Reset()
+    {
+        image = GetComponent<Image>();
+    }
 
     private void Awake()
     {
         baseScale = transform.localScale;
         targetScale = baseScale;
+
+        if (image == null)
+            image = GetComponent<Image>();
+        if (image != null)
+            normalColor = image.color;
     }
 
     private void OnEnable()
     {
-        LevelManager.LevelEntry entry = levelManager != null ? levelManager.GetEntry(levelIndex) : null;
-        if (entry == null) return;
-
-        if (nameLabel != null)
-            nameLabel.text = $"{levelIndex + 1}. {entry.DisplayName}";
-        if (descriptionLabel != null)
-            descriptionLabel.text = entry.Description;
+        if (image != null)
+            image.color = LevelManager.IsLevelCompleted(levelIndex) ? normalColor : uncompletedColor;
     }
 
     private void OnDisable()

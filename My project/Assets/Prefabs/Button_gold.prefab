@@ -117,7 +117,7 @@ MonoBehaviour:
   spawnWeight: 3
   strikesRequired: 1
   requiredBodyCoverage: 0.3
-  pointsPerSlash: 25
+  pointsPerSlash: 5
   slashWindowDuration: 5
   vignetteFadeInDuration: 0.5
   vignetteFadeOutDuration: 0.5

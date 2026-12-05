@@ -231,7 +231,11 @@ public sealed class GameUIController : MonoBehaviour
             UpdateDeathScoreDisplay();
 
         if (next == Page.LevelComplete)
+        {
+            if (levelManager != null)
+                levelManager.MarkCurrentLevelCompleted();
             UpdateLevelCompleteDisplay();
+        }
 
         if (next == Page.Tutorial || next == Page.LevelSelect)
             SetGameplayVisualsVisible(false);

@@ -372,6 +372,16 @@ public class ButtonManager : MonoBehaviour
         return 1f;
     }
 
+    // For a button authored into a level scene instead of spawned (e.g. L8's Button Master).
+    public void TrackPlacedButton(ButtonCollector collector)
+    {
+        if (collector == null || buttons.ContainsKey(collector.gameObject)) return;
+
+        collector.Initialize(needleManager, needleManager != null ? needleManager.GetNeedleTransform() : null);
+        buttons.Add(collector.gameObject, collector);
+        activeButtonCountsByType[collector.Type] = GetActiveButtonCountByType(collector.Type) + 1;
+    }
+
     private void SpawnButton(Vector2 position, ButtonCollector selectedButtonType, Vector2 gravityRange, float direction)
     {
         // Instantiate the selected prefab and initialize its collector and spawn-specific behaviors.

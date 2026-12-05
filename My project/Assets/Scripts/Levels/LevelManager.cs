@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -39,6 +40,9 @@ public class LevelManager : MonoBehaviour
     private static int pendingLevelIndex = -1;
     private int loadGeneration;
 
+    // Levels completed this play session (not persisted).
+    private static readonly HashSet<int> completedLevels = new HashSet<int>();
+
     /// <summary>Raised once a level scene has loaded and its level has begun.</summary>
     public event Action<Level> LevelStarted;
 
@@ -51,6 +55,15 @@ public class LevelManager : MonoBehaviour
     private static void ResetStatics()
     {
         pendingLevelIndex = -1;
+        completedLevels.Clear();
+    }
+
+    public static bool IsLevelCompleted(int index) => completedLevels.Contains(index);
+
+    public void MarkCurrentLevelCompleted()
+    {
+        if (CurrentIndex >= 0)
+            completedLevels.Add(CurrentIndex);
     }
 
     public LevelEntry GetEntry(int index)
