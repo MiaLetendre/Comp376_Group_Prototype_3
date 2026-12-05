@@ -11,11 +11,6 @@ public sealed class GameUIController : MonoBehaviour
 
     private static GameUIController instance;
 
-    private const string GreenButtonHelpText = "Slash green buttons\nbefore they explode!";
-    // Other left-column tips sit at x=-185; shift this one left so the 2-line copy doesn't clip.
-    private static readonly Vector2 GreenButtonHelpPosition = new Vector2(-205f, -220f);
-    private static readonly Vector2 GreenButtonHelpSize = new Vector2(420f, 140f);
-
     [Header("Pages")]
     [SerializeField] private GameObject tutorialPage;
     [SerializeField] private GameObject pausePage;
@@ -23,7 +18,6 @@ public sealed class GameUIController : MonoBehaviour
     [SerializeField] private GameObject howToPlayPage;
     [SerializeField] private TMP_Text deathScoreText;
     [SerializeField] private TMP_Text deathHighScoreText;
-    [SerializeField] private TMP_Text greenButtonHelpText;
     [SerializeField, Tooltip("In-game SCORE / BEST panel.")] private KDScoreAndCollectionHUD scoreDisplay;
 
     [Header("Levels")]
@@ -234,57 +228,8 @@ public sealed class GameUIController : MonoBehaviour
         if (next == Page.Tutorial || next == Page.LevelSelect)
             SetGameplayVisualsVisible(false);
 
-        if (next == Page.HowToPlay)
-            ApplyGreenButtonHelpText();
-
         page = next;
         UpdatePageVisibility();
-    }
-
-    private void ApplyGreenButtonHelpText()
-    {
-        TMP_Text target = greenButtonHelpText;
-        if (target == null && howToPlayPage != null)
-        {
-            TMP_Text[] texts = howToPlayPage.GetComponentsInChildren<TMP_Text>(true);
-            for (int i = 0; i < texts.Length; i++)
-            {
-                TMP_Text text = texts[i];
-                if (text == null)
-                {
-                    continue;
-                }
-
-                // Prefer the dedicated green-help object; fall back to the old copy string.
-                string objectName = text.gameObject.name;
-                string current = text.text ?? string.Empty;
-                if (objectName == "CircleButtons (4)" ||
-                    objectName == "GreenButtonHelp" ||
-                    current.IndexOf("greeb", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    current.IndexOf("green button", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    current.IndexOf("before they explode", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
-                    current.IndexOf("run away", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                {
-                    target = text;
-                    break;
-                }
-            }
-        }
-
-        if (target == null)
-        {
-            return;
-        }
-
-        target.text = GreenButtonHelpText;
-        RectTransform rect = target.rectTransform;
-        if (rect != null)
-        {
-            rect.anchoredPosition = GreenButtonHelpPosition;
-            rect.sizeDelta = GreenButtonHelpSize;
-        }
-
-        target.ForceMeshUpdate();
     }
 
     private void UpdatePageVisibility()

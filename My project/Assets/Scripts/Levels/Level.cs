@@ -28,6 +28,8 @@ public abstract class Level : MonoBehaviour
     private List<ButtonCollector> buttonPool = new List<ButtonCollector>();
     [SerializeField, Tooltip("Random gravity multiplier range applied to each spawned button.")]
     private Vector2 buttonGravityRange = new Vector2(0.5f, 1.5f);
+    [SerializeField, Tooltip("Optional button placed in this scene (e.g. Button Master) that should be collectable.")]
+    private ButtonCollector placedButton;
 
     [Header("Difficulty Ramp")]
     [SerializeField, Min(0f), Tooltip("Seconds to go from easy to hard values. 0 = start at hard.")]
@@ -125,6 +127,10 @@ public abstract class Level : MonoBehaviour
         nextObstacleSpawnTime = 0f;
         spawnedWalls.Clear();
         IsRunning = true;
+        if (placedButton != null && buttonManager != null)
+        {
+            buttonManager.TrackPlacedButton(placedButton);
+        }
         OnBegin();
     }
 

@@ -588,12 +588,12 @@ MonoBehaviour:
   - displayName: Gravity Attack
     description: ButtonMaster is a stand user?!?!?
     sceneName: L7_Gravity
-    music: {fileID: 8300000, guid: 67b614c58aff3d142b1f885bd836aa52, type: 3}
+    music: {fileID: 8300000, guid: 427bc7c5279d26343b9b35f8a16aa5d0, type: 3}
     tutorialPage: {fileID: 515681197}
   - displayName: Button Master
     description: Defeat the button master
     sceneName: L8_ButtonMaster
-    music: {fileID: 8300000, guid: 8133da074b6d18441832cf7a690f588c, type: 3}
+    music: {fileID: 8300000, guid: 67c942137b5153947935736b48713ba8, type: 3}
     tutorialPage: {fileID: 1353308877}
   - displayName: Endless
     description: The original endless mode. Go for a high score.
@@ -10929,7 +10929,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 50, y: 20.000004}
+  m_AnchoredPosition: {x: 50, y: 20}
   m_SizeDelta: {x: 2453.86, y: 105.48}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &867332180
@@ -11734,7 +11734,6 @@ MonoBehaviour:
   howToPlayPage: {fileID: 1600494699}
   deathScoreText: {fileID: 1959398359}
   deathHighScoreText: {fileID: 388954532}
-  greenButtonHelpText: {fileID: 853598616}
   scoreDisplay: {fileID: 272045962}
   levelManager: {fileID: 20567857}
   levelSelectPage: {fileID: 30689544}
