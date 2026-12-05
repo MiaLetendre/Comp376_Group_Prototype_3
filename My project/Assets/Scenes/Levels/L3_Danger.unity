@@ -250,7 +250,7 @@ MonoBehaviour:
   m_GameObject: {fileID: 1123771225}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 85f1da3ffc6aeb54789b0f0ed07a6964, type: 3}
+  m_Script: {fileID: 11500000, guid: b7acd04191804724d99f141e22f82fec, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::SurvivalLevel
   contentRoot: {fileID: 1469676875}
@@ -259,7 +259,6 @@ MonoBehaviour:
   buttonPool:
   - {fileID: 6000000000000000101, guid: c65ff33fa921ad24c9d0004135845c33, type: 3}
   - {fileID: 6000000000000000101, guid: 805ad128b54fded4da422900dce2ae72, type: 3}
-  - {fileID: 6000000000000000104, guid: 16000000000000000000000000000002, type: 3}
   - {fileID: 6000000000000000102, guid: e7c1a4b92d6f4e0a8c3b5d1f7a9e2c40, type: 3}
   - {fileID: 6000000000000000101, guid: 16000000000000000000000000000003, type: 3}
   buttonGravityRange: {x: 0.7, y: 1.3}
@@ -276,7 +275,7 @@ MonoBehaviour:
   easyPairChance: 0.25
   hardPairChance: 0.42
   minLaneWidth: 3.5
-  spawnObstacles: 1
+  spawnObstacles: 0
   obstaclePrefabs:
   - {fileID: 7220236463208998675, guid: d072a94d1ef48aa4e95dff3de2ae5ee1, type: 3}
   - {fileID: 7220236463208998675, guid: bf70e2edb7c94f3aa31109123c71e830, type: 3}
@@ -289,7 +288,8 @@ MonoBehaviour:
   wallGapJitter: 1.5
   obstacleGravityRange: {x: 0.5, y: 1.5}
   despawnBehindDistance: 10.5
-  surviveSeconds: 90
+  targetScore: 250
+  timeLimit: 90
 --- !u!4 &1123771227
 Transform:
   m_ObjectHideFlags: 0
