@@ -60,9 +60,9 @@ public class GoldButtonCollector : StrikeButtonCollector
     }
 
     public override bool TryCollect(
-        Vector2 previousNeedlePosition,
-        Vector2 currentNeedlePosition,
-        bool threadCrossingStarted,
+        Vector2 previousTipPosition,
+        Vector2 currentTipPosition,
+        System.Collections.Generic.IReadOnlyList<Vector2> closedThreadLoop,
         float buttonDistanceThreshold)
     {
         // Stop counting or rewarding slashes while the vignette is fading out.
@@ -74,9 +74,9 @@ public class GoldButtonCollector : StrikeButtonCollector
         }
 
         return base.TryCollect(
-            previousNeedlePosition,
-            currentNeedlePosition,
-            threadCrossingStarted,
+            previousTipPosition,
+            currentTipPosition,
+            closedThreadLoop,
             buttonDistanceThreshold);
     }
 

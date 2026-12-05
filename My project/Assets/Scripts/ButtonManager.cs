@@ -88,10 +88,27 @@ public class ButtonManager : MonoBehaviour
         return activeButtonCountsByType.TryGetValue(type, out int count) ? count : 0;
     }
 
-    public void ProcessButtonCollection(
-        Vector2 previousNeedlePosition,
-        Vector2 currentNeedlePosition,
-        bool threadCrossingStarted)
+    public void ProcessTipStrikes(Vector2 previousTipPosition, Vector2 currentTipPosition)
+    {
+        ProcessButtonCollection(previousTipPosition, currentTipPosition, null, stopAfterFirstCollect: true);
+    }
+
+    public void ProcessClosedThreadLoop(IReadOnlyList<Vector2> closedThreadLoop)
+    {
+        if (closedThreadLoop == null || closedThreadLoop.Count < 3)
+        {
+            return;
+        }
+
+        // Anything enclosed by the new thread loop can be collected in the same closure.
+        ProcessButtonCollection(Vector2.zero, Vector2.zero, closedThreadLoop, stopAfterFirstCollect: false);
+    }
+
+    private void ProcessButtonCollection(
+        Vector2 previousTipPosition,
+        Vector2 currentTipPosition,
+        IReadOnlyList<Vector2> closedThreadLoop,
+        bool stopAfterFirstCollect)
     {
         if (buttons.Count == 0) return;
 
@@ -103,14 +120,14 @@ public class ButtonManager : MonoBehaviour
                 !buttons.TryGetValue(button, out ButtonCollector collector) ||
                 collector == null)
             {
-                RemoveAndDestroyButton(button);
+                RemoveAndDestroyButton(button, playSound: true);
                 continue;
             }
 
             if (!collector.TryCollect(
-                    previousNeedlePosition,
-                    currentNeedlePosition,
-                    threadCrossingStarted,
+                    previousTipPosition,
+                    currentTipPosition,
+                    closedThreadLoop,
                     buttonDistanceThreshold))
             {
                 continue;
@@ -126,8 +143,11 @@ public class ButtonManager : MonoBehaviour
             }
 
             ShowCollectionFeedback(collector, Mathf.Max(0, score - previousScore));
-            RemoveAndDestroyButton(button);
-            break;
+            RemoveAndDestroyButton(button, playSound: true);
+            if (stopAfterFirstCollect)
+            {
+                break;
+            }
         }
     }
 
@@ -165,10 +185,23 @@ public class ButtonManager : MonoBehaviour
 
     public void DespawnButton(GameObject button)
     {
-        RemoveAndDestroyButton(button);
+        RemoveAndDestroyButton(button, playSound: true);
     }
 
-    private void RemoveAndDestroyButton(GameObject button)
+    public void ClearRunState()
+    {
+        List<GameObject> buttonKeys = SnapshotButtonKeys();
+        for (int i = 0; i < buttonKeys.Count; i++)
+        {
+            RemoveAndDestroyButton(buttonKeys[i], playSound: false);
+        }
+
+        buttonsCollected = 0;
+        score = 0;
+        activeButtonCountsByType.Clear();
+    }
+
+    private void RemoveAndDestroyButton(GameObject button, bool playSound = true)
     {
         if (button == null)
         {
@@ -201,7 +234,7 @@ public class ButtonManager : MonoBehaviour
         // Destroy the button.
         if (button != null)
         {
-            if (AudioManager.Instance != null)
+            if (playSound && AudioManager.Instance != null)
             {
                 AudioManager.Instance.PlayButtonDestroyedSound();
             }
@@ -405,7 +438,7 @@ public class ButtonManager : MonoBehaviour
             GameObject button = buttonKeys[i];
             if (button == null)
             {
-                RemoveAndDestroyButton(button);
+                RemoveAndDestroyButton(button, playSound: true);
                 continue;
             }
 
@@ -414,7 +447,7 @@ public class ButtonManager : MonoBehaviour
             float y = button.transform.position.y;
             if (rising ? y > topCutoff : y < bottomCutoff)
             {
-                RemoveAndDestroyButton(button);
+                RemoveAndDestroyButton(button, playSound: true);
             }
         }
     }
