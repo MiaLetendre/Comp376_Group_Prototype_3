@@ -29,5 +29,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Levels/L6_TowerOfReversal.unity
     guid: 3b322fd9b55287c4c92ed8d3e68e7555
+  - enabled: 1
+    path: Assets/Scenes/Levels/L7_Gravity.unity
+    guid: d4ce1c534509b9b40b6f47edd1318f85
+  - enabled: 1
+    path: Assets/Scenes/Levels/L8_ButtonMaster.unity
+    guid: 3a40e55f1b938a94abe55640a468f3a8
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 2bcd2660ca9b64942af0de543d8d7100, type: 3}
