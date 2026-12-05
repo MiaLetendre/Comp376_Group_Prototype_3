@@ -15,6 +15,8 @@ public class ButtonManager : MonoBehaviour
 
     private readonly Dictionary<GameObject, ButtonCollector> buttons = new Dictionary<GameObject, ButtonCollector>();
     private readonly Dictionary<ButtonType, int> activeButtonCountsByType = new Dictionary<ButtonType, int>();
+    // Reused snapshot of button keys so iteration can remove entries without allocating every frame.
+    private readonly List<GameObject> buttonKeyBuffer = new List<GameObject>();
     private NeedleManager needleManager;
     private CollectionFeedbackEffect collectionFeedbackEffect;
     private int buttonsCollected;
@@ -74,6 +76,13 @@ public class ButtonManager : MonoBehaviour
         }
     }
 
+    private List<GameObject> SnapshotButtonKeys()
+    {
+        buttonKeyBuffer.Clear();
+        buttonKeyBuffer.AddRange(buttons.Keys);
+        return buttonKeyBuffer;
+    }
+
     private int GetActiveButtonCountByType(ButtonType type)
     {
         return activeButtonCountsByType.TryGetValue(type, out int count) ? count : 0;
@@ -86,7 +95,7 @@ public class ButtonManager : MonoBehaviour
     {
         if (buttons.Count == 0) return;
 
-        List<GameObject> buttonKeys = new List<GameObject>(buttons.Keys);
+        List<GameObject> buttonKeys = SnapshotButtonKeys();
         for (int i = 0; i < buttonKeys.Count; i++)
         {
             GameObject button = buttonKeys[i];
@@ -380,7 +389,7 @@ public class ButtonManager : MonoBehaviour
     {
         if (buttons == null || buttons.Count == 0) return;
 
-        List<GameObject> buttonKeys = new List<GameObject>(buttons.Keys);
+        List<GameObject> buttonKeys = SnapshotButtonKeys();
         for (int i = 0; i < buttonKeys.Count; i++)
         {
             GameObject button = buttonKeys[i];

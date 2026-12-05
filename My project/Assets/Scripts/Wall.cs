@@ -19,6 +19,7 @@ public class Wall : MonoBehaviour
     private NeedleManager needleManager;
     private float lastHitTime = -999f;
     private SpriteRenderer spriteRenderer;
+    private Collider2D wallCollider;
     private Vector3 baseScale;
     private float punchTimer;
 
@@ -27,6 +28,7 @@ public class Wall : MonoBehaviour
         needleManager = needleManagerRef;
         baseScale = transform.localScale;
         spriteRenderer = GetComponent<SpriteRenderer>();
+        wallCollider = GetComponent<Collider2D>();
     }
 
     public void Initialize(NeedleManager needleManagerRef, Vector2 size)
@@ -51,6 +53,7 @@ public class Wall : MonoBehaviour
         BoxCollider2D box = GetComponent<BoxCollider2D>();
         box.isTrigger = true;
         box.size = Vector2.one;
+        wallCollider = box;
     }
 
     private void Update()
@@ -59,7 +62,6 @@ public class Wall : MonoBehaviour
 
         if (needleManager == null || !needleManager.IsNeedleAlive()) return;
 
-        Collider2D wallCollider = GetComponent<Collider2D>();
         if (wallCollider == null) return;
 
         // Match attackers: test the tip, not the sprite pivot (avoids odd early/late hits).

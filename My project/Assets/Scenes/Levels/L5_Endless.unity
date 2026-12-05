@@ -297,7 +297,7 @@ MonoBehaviour:
   - {fileID: 6000000000000000101, guid: 16000000000000000000000000000003, type: 3}
   - {fileID: 2781155204269731310, guid: d4b93daf6f2d7664bacb2d0e6f128f5f, type: 3}
   buttonGravityRange: {x: 0.5, y: 1.5}
-  rampDuration: 400
+  rampDuration: 30
   baseScrollSpeed: 1
   maxScrollSpeed: 6
   easyActiveButtons: 1

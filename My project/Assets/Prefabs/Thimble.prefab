@@ -13,7 +13,7 @@ GameObject:
   - component: {fileID: 2481999339193630665}
   - component: {fileID: 162370026982969366}
   - component: {fileID: 4441181186649078924}
-  m_Layer: 0
+  m_Layer: 8
   m_Name: Thimble
   m_TagString: Untagged
   m_Icon: {fileID: 0}

@@ -13,6 +13,8 @@ public class ClashEffect : MonoBehaviour
     private Vector2[] directions;
     private float age;
     private Color color;
+    // Shared by every clash so each hit doesn't leak a new texture and sprite.
+    private static Sprite unitSprite;
 
     public static void Play(Vector2 position, Color tint)
     {
@@ -29,7 +31,8 @@ public class ClashEffect : MonoBehaviour
         renderers = new SpriteRenderer[SparkCount];
         directions = new Vector2[SparkCount];
 
-        Sprite sprite = CreateUnitSprite();
+        if (unitSprite == null) unitSprite = CreateUnitSprite();
+        Sprite sprite = unitSprite;
         for (int i = 0; i < SparkCount; i++)
         {
             float angle = (Mathf.PI * 2f * i) / SparkCount + Random.Range(-0.2f, 0.2f);

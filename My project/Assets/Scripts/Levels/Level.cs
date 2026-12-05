@@ -51,6 +51,8 @@ public abstract class Level : MonoBehaviour
     [SerializeField] private bool spawnObstacles = true;
     [SerializeField, Tooltip("Obstacle prefabs. Each must have a Wall component.")]
     private GameObject[] obstaclePrefabs;
+    [SerializeField, Min(1), Tooltip("Most obstacles alive at once (including ones still entering or leaving the screen).")]
+    private int maxActiveObstacles = 4;
     [SerializeField] private float spawnAheadDistance = 12f;
     [SerializeField] private float minWallGap = 1.15f;
     [SerializeField] private float easyWallGap = 3.8f;
@@ -298,6 +300,7 @@ public abstract class Level : MonoBehaviour
     private void TrySpawnObstacle()
     {
         if (ElapsedTime < nextObstacleSpawnTime) return;
+        if (spawnedWalls.Count >= maxActiveObstacles) return;
 
         GameObject obstaclePrefab = PickObstaclePrefab();
         if (obstaclePrefab == null)

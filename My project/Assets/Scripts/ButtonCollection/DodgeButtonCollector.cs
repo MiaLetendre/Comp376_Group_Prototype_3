@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 [DisallowMultipleComponent]
@@ -170,12 +171,17 @@ public class DodgeButtonCollector : StrikeButtonCollector
         return resolved;
     }
 
+    // Reused query results so wall checks do not allocate every frame.
+    private static readonly List<Collider2D> OverlapResults = new List<Collider2D>();
+    private static readonly ContactFilter2D OverlapFilter = ContactFilter2D.noFilter;
+
     private static bool OverlapsWall(Vector2 position, float radius)
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(position, radius);
-        for (int i = 0; i < hits.Length; i++)
+        int count = Physics2D.OverlapCircle(position, radius, OverlapFilter, OverlapResults);
+        for (int i = 0; i < count; i++)
         {
-            if (hits[i] != null && hits[i].GetComponent<Wall>() != null)
+            Collider2D hit = OverlapResults[i];
+            if (hit != null && hit.TryGetComponent(out Wall _))
             {
                 return true;
             }
@@ -186,12 +192,12 @@ public class DodgeButtonCollector : StrikeButtonCollector
 
     private static Vector2 PushOutOfWalls(Vector2 position, float radius)
     {
-        Collider2D[] hits = Physics2D.OverlapCircleAll(position, radius);
+        int count = Physics2D.OverlapCircle(position, radius, OverlapFilter, OverlapResults);
         Vector2 result = position;
-        for (int i = 0; i < hits.Length; i++)
+        for (int i = 0; i < count; i++)
         {
-            Collider2D hit = hits[i];
-            if (hit == null || hit.GetComponent<Wall>() == null)
+            Collider2D hit = OverlapResults[i];
+            if (hit == null || !hit.TryGetComponent(out Wall _))
             {
                 continue;
             }
