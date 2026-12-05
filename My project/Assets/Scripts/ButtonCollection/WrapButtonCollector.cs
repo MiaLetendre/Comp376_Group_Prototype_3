@@ -8,7 +8,10 @@ public class WrapButtonCollector : ButtonCollector
     [Tooltip("Sprite shown after the shield has absorbed a wrap.")]
     [SerializeField] private Sprite depletedShieldSprite;
     private int currentWraps;
+    // Degrees of continuous opposite-direction motion that discards earlier wrap progress.
+    private const float ReverseResetAngle = 45f;
     private float accumulatedAngle;
+    private float reverseAngle;
     private bool trackingWrap;
     public event Action<int> OnWrapCounted;
 
@@ -26,6 +29,7 @@ public class WrapButtonCollector : ButtonCollector
         {
             trackingWrap = false;
             accumulatedAngle = 0f;
+            reverseAngle = 0f;
             return false;
         }
 
@@ -33,11 +37,31 @@ public class WrapButtonCollector : ButtonCollector
         {
             trackingWrap = true;
             accumulatedAngle = 0f;
+            reverseAngle = 0f;
         }
 
         float cross = previousOffset.x * currentOffset.y - previousOffset.y * currentOffset.x;
         float dot = Vector2.Dot(previousOffset, currentOffset);
-        accumulatedAngle += Mathf.Atan2(cross, dot) * Mathf.Rad2Deg;
+        float deltaAngle = Mathf.Atan2(cross, dot) * Mathf.Rad2Deg;
+        accumulatedAngle += deltaAngle;
+
+        // Angle builds up from any needle movement since spawn (e.g. swiping past the button).
+        // Once the needle clearly turns the other way, drop that stale progress so a circle in the
+        // new direction isn't delayed by having to unwind it first. Small jitter is ignored.
+        if (Mathf.Abs(deltaAngle) > 0f && Mathf.Sign(deltaAngle) != Mathf.Sign(accumulatedAngle - deltaAngle) &&
+            Mathf.Abs(accumulatedAngle - deltaAngle) > Mathf.Epsilon)
+        {
+            reverseAngle += deltaAngle;
+            if (Mathf.Abs(reverseAngle) >= ReverseResetAngle)
+            {
+                accumulatedAngle = reverseAngle;
+                reverseAngle = 0f;
+            }
+        }
+        else
+        {
+            reverseAngle = 0f;
+        }
 
         if (Mathf.Abs(accumulatedAngle) < 360f)
         {

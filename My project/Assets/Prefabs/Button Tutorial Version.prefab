@@ -332,6 +332,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6000000000000000101, guid: c65ff33fa921ad24c9d0004135845c33, type: 3}
+      propertyPath: spawnWeight
+      value: 60
+      objectReference: {fileID: 0}
     - target: {fileID: 7479389638260734148, guid: c65ff33fa921ad24c9d0004135845c33, type: 3}
       propertyPath: m_Name
       value: Button Tutorial Version

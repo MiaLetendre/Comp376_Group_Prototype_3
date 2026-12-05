@@ -248,6 +248,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 2781155204269731310, guid: d4b93daf6f2d7664bacb2d0e6f128f5f, type: 3}
+      propertyPath: spawnWeight
+      value: 50
+      objectReference: {fileID: 0}
     - target: {fileID: 4013587824590273654, guid: d4b93daf6f2d7664bacb2d0e6f128f5f, type: 3}
       propertyPath: m_SortingLayer
       value: 0
