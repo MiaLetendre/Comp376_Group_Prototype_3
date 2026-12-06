@@ -18013,6 +18013,8 @@ MonoBehaviour:
   dynamiteExplodeSoundVolume: 0.25
   uiButtonSound: {fileID: 8300000, guid: a0d1aa0f5429ba743812f7514847bb0b, type: 3}
   uiButtonSoundVolume: 0.9
+  needleFastMoveSound: {fileID: 8300000, guid: d9210b28c13eafc4ca29567621259c19, type: 3}
+  needleFastMoveSoundVolume: 0.35
   soundtrack: {fileID: 8300000, guid: 2e3b9d0a7f123374a9f68d2b3270dd35, type: 3}
   soundtrackVolume: 0.1
 --- !u!82 &1482517451
@@ -21772,6 +21774,10 @@ MonoBehaviour:
   sensitivity: 1
   fastMoveSubstepDistance: 0.08
   damageGracePeriod: 3
+  fastMoveSpeedThreshold: 110
+  fastMoveRearmSpeed: 80
+  fastMoveSpeedSmoothing: 0.05
+  fastMoveSoundCooldown: 0.1
 --- !u!120 &1734386638
 LineRenderer:
   serializedVersion: 3

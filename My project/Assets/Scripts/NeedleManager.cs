@@ -15,6 +15,15 @@ public class NeedleManager : MonoBehaviour
     [Header("Damage")]
     [SerializeField, Min(0f), Tooltip("Invulnerability time after taking damage.")]
     private float damageGracePeriod = 3f;
+    [Header("Fast Move Sound")]
+    [SerializeField, Min(0f), Tooltip("Smoothed cursor speed (world units/sec) that triggers the fast-move sound.")]
+    private float fastMoveSpeedThreshold = 25f;
+    [SerializeField, Min(0f), Tooltip("Speed must drop below this before the sound can trigger again.")]
+    private float fastMoveRearmSpeed = 10f;
+    [SerializeField, Min(0.0001f), Tooltip("Speed smoothing time constant in seconds. Higher = ignores short spikes more.")]
+    private float fastMoveSpeedSmoothing = 0.05f;
+    [SerializeField, Min(0f), Tooltip("Minimum time between fast-move sounds.")]
+    private float fastMoveSoundCooldown = 0.25f;
     private Vector2 virtualNeedlePos;
 
     public int ButtonsCollected => buttonManager != null ? buttonManager.ButtonsCollected : 0;
@@ -28,6 +37,9 @@ public class NeedleManager : MonoBehaviour
     private int needleHealth = MaxNeedleHealth;
     private Vector2 lastMouseWorldPosition;
     private float gracePeriodRemaining;
+    private float smoothedCursorSpeed;
+    private bool fastMoveArmed = true;
+    private float fastMoveCooldownRemaining;
     private const string SensitivityPrefKey = "MouseSensitivity";
 
     public event System.Action<Vector2> OnDynamiteCaptured // forward the event from the button manager    
@@ -123,6 +135,7 @@ public class NeedleManager : MonoBehaviour
 
         // Fast flicks can skip over thread/buttons in one frame — walk the path in small steps.
         ProcessMovementAlongPath(lastMouseWorldPosition, currentMouseWorldPosition);
+        UpdateFastMoveSound(lastMouseWorldPosition, currentMouseWorldPosition);
 
         needleView.UpdateView(virtualNeedlePos, Time.deltaTime);
 
@@ -150,6 +163,38 @@ public class NeedleManager : MonoBehaviour
         if (needleView != null)
         {
             needleView.SetDamageFlashActive(true);
+        }
+    }
+
+    // Plays a sound once per fast flick, based on how far the cursor moved over time.
+    private void UpdateFastMoveSound(Vector2 previousPosition, Vector2 currentPosition)
+    {
+        float deltaTime = Time.deltaTime;
+        if (deltaTime <= 0f)
+        {
+            return;
+        }
+
+        fastMoveCooldownRemaining -= deltaTime;
+
+        // Framerate-independent smoothing so single-frame spikes don't trigger the sound.
+        float instantSpeed = Vector2.Distance(previousPosition, currentPosition) / deltaTime;
+        float blend = 1f - Mathf.Exp(-deltaTime / Mathf.Max(0.0001f, fastMoveSpeedSmoothing));
+        smoothedCursorSpeed = Mathf.Lerp(smoothedCursorSpeed, instantSpeed, blend);
+
+        if (fastMoveArmed && smoothedCursorSpeed >= fastMoveSpeedThreshold && fastMoveCooldownRemaining <= 0f)
+        {
+            fastMoveArmed = false;
+            fastMoveCooldownRemaining = fastMoveSoundCooldown;
+            if (AudioManager.Instance != null)
+            {
+                AudioManager.Instance.PlayNeedleFastMoveSound();
+            }
+        }
+        else if (!fastMoveArmed && smoothedCursorSpeed < fastMoveRearmSpeed)
+        {
+            // Hysteresis: re-arm only after the needle slows down.
+            fastMoveArmed = true;
         }
     }
 
@@ -233,6 +278,9 @@ public class NeedleManager : MonoBehaviour
     {
         needleHealth = MaxNeedleHealth;
         gracePeriodRemaining = 0f;
+        smoothedCursorSpeed = 0f;
+        fastMoveArmed = true;
+        fastMoveCooldownRemaining = 0f;
         if (needleView != null)
         {
             needleView.SetDamageFlashActive(false);

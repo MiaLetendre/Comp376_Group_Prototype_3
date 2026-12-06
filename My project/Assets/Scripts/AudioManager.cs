@@ -26,6 +26,8 @@ public sealed class AudioManager : MonoBehaviour
     [SerializeField] private float dynamiteExplodeSoundVolume = 0.7f;
     [SerializeField] private AudioClip uiButtonSound;
     [SerializeField] private float uiButtonSoundVolume = 0.9f;
+    [SerializeField] private AudioClip needleFastMoveSound;
+    [SerializeField] private float needleFastMoveSoundVolume = 0.6f;
 
     [Header("Music")]
     [SerializeField] private AudioClip soundtrack;
@@ -95,6 +97,11 @@ public sealed class AudioManager : MonoBehaviour
         Play(uiButtonSound, uiButtonSoundVolume);
     }
 
+    public void PlayNeedleFastMoveSound()
+    {
+        Play(needleFastMoveSound, needleFastMoveSoundVolume);
+    }
+
     /// <summary>Plays the default soundtrack (no-op if it is already playing).</summary>
     public void StartSoundtrack()
     {
@@ -162,8 +169,7 @@ public sealed class AudioManager : MonoBehaviour
     {
         if (clip != null && audioSource != null)
         {
-            audioSource.PlayOneShot(clip);
-            audioSource.volume = volume;
+            audioSource.PlayOneShot(clip, volume);
         }
     }
 }
