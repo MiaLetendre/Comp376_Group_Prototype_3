@@ -26146,8 +26146,8 @@ MonoBehaviour:
   needleLerpRotation: 0.5
   steeringMode: 1
   turnRadius: 1
-  maxTurnSpeed: 1700
-  reverseAngle: 170
+  maxTurnSpeed: 2000
+  reverseAngle: 100
 --- !u!114 &7183141593
 MonoBehaviour:
   m_ObjectHideFlags: 0
