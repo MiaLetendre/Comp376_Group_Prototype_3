@@ -27,9 +27,6 @@ public class NeedleManager : MonoBehaviour
     private ButtonManager buttonManager;
     private int needleHealth = MaxNeedleHealth;
     private Vector2 lastMouseWorldPosition;
-    private Vector2 lastEyeWorldPosition;
-    private bool hasLastEyeWorldPosition;
-    private readonly System.Collections.Generic.List<Vector2> closedThreadLoopBuffer = new System.Collections.Generic.List<Vector2>(64);
     private float gracePeriodRemaining;
     private const string SensitivityPrefKey = "MouseSensitivity";
 
@@ -124,28 +121,11 @@ public class NeedleManager : MonoBehaviour
 
         Vector2 currentMouseWorldPosition = needleView.GetMouseWorldPosition(virtualNeedlePos);
 
-        // STRIKING: tip path against buttons.
-        ProcessTipStrikesAlongPath(lastMouseWorldPosition, currentMouseWorldPosition);
+        // Fast flicks can skip over thread/buttons in one frame — walk the path in small steps.
+        ProcessMovementAlongPath(lastMouseWorldPosition, currentMouseWorldPosition);
 
         needleView.UpdateView(virtualNeedlePos, Time.deltaTime);
 
-        Vector2 currentEyeWorldPosition = needleView.GetNeedleEyePosition();
-        if (!hasLastEyeWorldPosition)
-        {
-            lastEyeWorldPosition = currentEyeWorldPosition;
-            hasLastEyeWorldPosition = true;
-        }
-        else if (buttonManager != null &&
-                 needleView.TryExtractClosedThreadLoop(
-                     lastEyeWorldPosition,
-                     currentEyeWorldPosition,
-                     closedThreadLoopBuffer))
-        {
-            // CIRCLING: anything inside the newly closed thread loop.
-            buttonManager.ProcessClosedThreadLoop(closedThreadLoopBuffer);
-        }
-
-        lastEyeWorldPosition = currentEyeWorldPosition;
         lastMouseWorldPosition = currentMouseWorldPosition;
     }
 
@@ -173,24 +153,70 @@ public class NeedleManager : MonoBehaviour
         }
     }
 
-    private void ProcessTipStrikesAlongPath(Vector2 previousTipPosition, Vector2 currentTipPosition)
+    private void ProcessMovementAlongPath(Vector2 previousHeadPosition, Vector2 currentHeadPosition)
     {
         if (buttonManager == null)
         {
             return;
         }
 
-        float distance = Vector2.Distance(previousTipPosition, currentTipPosition);
+        float distance = Vector2.Distance(previousHeadPosition, currentHeadPosition);
         float stepSize = Mathf.Max(0.01f, fastMoveSubstepDistance);
         int steps = Mathf.Clamp(Mathf.CeilToInt(distance / stepSize), 1, 48);
 
-        Vector2 prior = previousTipPosition;
+        Vector2 prior = previousHeadPosition;
         for (int i = 1; i <= steps; i++)
         {
-            Vector2 sample = Vector2.Lerp(previousTipPosition, currentTipPosition, i / (float)steps);
-            buttonManager.ProcessTipStrikes(prior, sample);
+            Vector2 sample = Vector2.Lerp(previousHeadPosition, currentHeadPosition, i / (float)steps);
+            bool threadCrossingStarted = TryFindNeedleThreadCrossing(prior, sample);
+            buttonManager.ProcessButtonCollection(prior, sample, threadCrossingStarted);
             prior = sample;
         }
+    }
+
+    private bool TryFindNeedleThreadCrossing(Vector2 previousHeadPosition, Vector2 currentHeadPosition)
+    {
+        // Ignore if the needle view is not available or if the needle has not moved significantly
+        if (needleView == null ||
+            (currentHeadPosition - previousHeadPosition).sqrMagnitude <= 0.00000001f)
+        {
+            return false;
+        }
+
+        // Treat the needle's movement this frame as a segment and test it against each thread segment
+        Vector2 needleDirection = currentHeadPosition - previousHeadPosition;
+        for (int i = 9; i < needleView.ThreadNodeCount; i++)
+        {
+            // Get the thread segment's start and direction, and compute the cross product to determine if they are parallel.
+            Vector2 threadStart = needleView.GetThreadNodePosition(i - 1);
+            Vector2 threadDirection = needleView.GetThreadNodePosition(i) - threadStart;
+            float denominator = CrossProduct(needleDirection, threadDirection);
+
+            if (Mathf.Abs(denominator) < 0.000001f)
+            {
+                // If parallel, skip
+                continue;
+            }
+
+            // Solve for each segment's normalized intersection position (between 0-1 means within that segment)
+            Vector2 offset = threadStart - previousHeadPosition;
+            float needleAmount = CrossProduct(offset, threadDirection) / denominator;
+            float threadAmount = CrossProduct(offset, needleDirection) / denominator;
+
+            // A crossing occurs only if the intersection lies on both segments.
+            if (needleAmount >= 0f && needleAmount <= 1f &&
+                threadAmount >= 0f && threadAmount <= 1f)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static float CrossProduct(Vector2 first, Vector2 second)
+    {
+        return first.x * second.y - first.y * second.x;
     }
 
     public void RestoreNeedleHealth(int amount)
