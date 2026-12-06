@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 
 public enum ButtonType
@@ -52,15 +51,9 @@ public abstract class ButtonCollector : MonoBehaviour
     protected virtual void OnButtonUpdate() { }
     public virtual void OnCollected(ButtonManager buttonManager) { }
 
-    /// <param name="previousTipPosition">Needle tip before this sample.</param>
-    /// <param name="currentTipPosition">Needle tip after this sample.</param>
-    /// <param name="closedThreadLoop">
-    /// Newly closed thread polygon (eye-end loop), or null/empty when none formed this step.
-    /// Circling collectors use this; striking collectors use tip movement.
-    /// </param>
     public abstract bool TryCollect(
-        Vector2 previousTipPosition,
-        Vector2 currentTipPosition,
-        IReadOnlyList<Vector2> closedThreadLoop,
+        Vector2 previousNeedlePosition,
+        Vector2 currentNeedlePosition,
+        bool threadCrossingStarted,
         float buttonDistanceThreshold);
 }

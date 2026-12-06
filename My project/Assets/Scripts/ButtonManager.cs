@@ -88,27 +88,10 @@ public class ButtonManager : MonoBehaviour
         return activeButtonCountsByType.TryGetValue(type, out int count) ? count : 0;
     }
 
-    public void ProcessTipStrikes(Vector2 previousTipPosition, Vector2 currentTipPosition)
-    {
-        ProcessButtonCollection(previousTipPosition, currentTipPosition, null, stopAfterFirstCollect: true);
-    }
-
-    public void ProcessClosedThreadLoop(IReadOnlyList<Vector2> closedThreadLoop)
-    {
-        if (closedThreadLoop == null || closedThreadLoop.Count < 3)
-        {
-            return;
-        }
-
-        // Anything enclosed by the new thread loop can be collected in the same closure.
-        ProcessButtonCollection(Vector2.zero, Vector2.zero, closedThreadLoop, stopAfterFirstCollect: false);
-    }
-
-    private void ProcessButtonCollection(
-        Vector2 previousTipPosition,
-        Vector2 currentTipPosition,
-        IReadOnlyList<Vector2> closedThreadLoop,
-        bool stopAfterFirstCollect)
+    public void ProcessButtonCollection(
+        Vector2 previousNeedlePosition,
+        Vector2 currentNeedlePosition,
+        bool threadCrossingStarted)
     {
         if (buttons.Count == 0) return;
 
@@ -120,14 +103,14 @@ public class ButtonManager : MonoBehaviour
                 !buttons.TryGetValue(button, out ButtonCollector collector) ||
                 collector == null)
             {
-                RemoveAndDestroyButton(button, playSound: true);
+                RemoveAndDestroyButton(button);
                 continue;
             }
 
             if (!collector.TryCollect(
-                    previousTipPosition,
-                    currentTipPosition,
-                    closedThreadLoop,
+                    previousNeedlePosition,
+                    currentNeedlePosition,
+                    threadCrossingStarted,
                     buttonDistanceThreshold))
             {
                 continue;
@@ -143,11 +126,8 @@ public class ButtonManager : MonoBehaviour
             }
 
             ShowCollectionFeedback(collector, Mathf.Max(0, score - previousScore));
-            RemoveAndDestroyButton(button, playSound: true);
-            if (stopAfterFirstCollect)
-            {
-                break;
-            }
+            RemoveAndDestroyButton(button);
+            break;
         }
     }
 
@@ -185,7 +165,7 @@ public class ButtonManager : MonoBehaviour
 
     public void DespawnButton(GameObject button)
     {
-        RemoveAndDestroyButton(button, playSound: true);
+        RemoveAndDestroyButton(button);
     }
 
     public void ClearRunState()
@@ -438,7 +418,7 @@ public class ButtonManager : MonoBehaviour
             GameObject button = buttonKeys[i];
             if (button == null)
             {
-                RemoveAndDestroyButton(button, playSound: true);
+                RemoveAndDestroyButton(button);
                 continue;
             }
 
@@ -447,7 +427,7 @@ public class ButtonManager : MonoBehaviour
             float y = button.transform.position.y;
             if (rising ? y > topCutoff : y < bottomCutoff)
             {
-                RemoveAndDestroyButton(button, playSound: true);
+                RemoveAndDestroyButton(button);
             }
         }
     }
