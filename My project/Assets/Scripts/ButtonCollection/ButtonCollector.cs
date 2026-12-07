@@ -9,7 +9,8 @@ public enum ButtonType
     Strike,
     Heart,
     Dodger,
-    Attacker
+    Attacker,
+    HomingAttacker
 }
 
 [DisallowMultipleComponent]
