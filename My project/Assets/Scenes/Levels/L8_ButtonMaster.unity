@@ -881,13 +881,14 @@ MonoBehaviour:
   obstacleSide: 2
   buttonPool:
   - {fileID: 6000000000000000102, guid: 9b4d6e2a1c3f4a8eb7d05f2c8e1a6d39, type: 3}
+  - {fileID: 6000000000000000101, guid: 805ad128b54fded4da422900dce2ae72, type: 3}
   buttonGravityRange: {x: 1.5, y: 2}
   placedButton: {fileID: 823177079}
   rampDuration: 1
   baseScrollSpeed: 1
   maxScrollSpeed: 4
   easyActiveButtons: 3
-  hardActiveButtons: 8
+  hardActiveButtons: 15
   minButtonGap: 1
   easyButtonGap: 2.4
   hardButtonGap: 1

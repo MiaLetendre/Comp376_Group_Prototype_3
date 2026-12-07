@@ -136,7 +136,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CollectionFeedbackSettings
   message: 
-  textColor: {r: 1, g: 1, b: 1, a: 1}
+  textColor: {r: 1, g: 1, b: 1, a: 0}
   burstColor: {r: 1, g: 0.86, b: 0.45, a: 1}
   showAtButtonPosition: 0
 --- !u!50 &-4907370571886639644
