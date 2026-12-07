@@ -909,6 +909,8 @@ MonoBehaviour:
   hardWallGap: 2
   wallGapJitter: 1.5
   obstacleGravityRange: {x: 0.5, y: 1.5}
+  deathSound: {fileID: 8300000, guid: d4ae1d969bee1004a876ba1ed3dc1ad6, type: 3}
+  deathSoundVolume: 0.5
   despawnBehindDistance: 10.5
   targetScore: 10000
 --- !u!4 &1988171252

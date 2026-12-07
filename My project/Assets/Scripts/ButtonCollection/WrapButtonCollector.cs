@@ -15,6 +15,9 @@ public class WrapButtonCollector : ButtonCollector
     private bool trackingWrap;
     public event Action<int> OnWrapCounted;
 
+    public int WrapsRequired => wrapsRequired;
+    public int CurrentWraps => currentWraps;
+
     public override bool TryCollect(
         Vector2 previousNeedlePosition,
         Vector2 currentNeedlePosition,

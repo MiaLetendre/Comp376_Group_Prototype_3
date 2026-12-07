@@ -62,6 +62,11 @@ public abstract class Level : MonoBehaviour
     [SerializeField] private float wallGapJitter = 1.5f;
     [SerializeField] private Vector2 obstacleGravityRange = new Vector2(0.5f, 1.5f);
 
+    [Header("Audio")]
+    [SerializeField, Tooltip("Optional sound played when the player dies or fails in this level.")]
+    private AudioClip deathSound;
+    [SerializeField, Min(0f)] private float deathSoundVolume = 1f;
+
     [Header("Cleanup")]
     [SerializeField, Tooltip("How far past the edge it is heading toward an object travels before it is removed.")]
     private float despawnBehindDistance = 10.5f;
@@ -93,6 +98,7 @@ public abstract class Level : MonoBehaviour
 
     public float ElapsedTime { get; private set; }
     public bool IsRunning { get; private set; }
+    public ButtonCollector PlacedButton => placedButton;
 
     /// <summary>True once the level's win condition is met.</summary>
     public abstract bool IsComplete();
@@ -141,6 +147,15 @@ public abstract class Level : MonoBehaviour
     }
 
     protected virtual void OnBegin() { }
+
+    /// <summary>Plays this level's death sound, if one is assigned.</summary>
+    public void PlayDeathSound()
+    {
+        if (deathSound != null && AudioManager.Instance != null)
+        {
+            AudioManager.Instance.PlayClip(deathSound, deathSoundVolume);
+        }
+    }
 
     /// <summary>
     /// Hand-placed obstacles in this level's scene can't serialize a link to the core-scene needle,

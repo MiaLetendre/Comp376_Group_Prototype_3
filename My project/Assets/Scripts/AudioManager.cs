@@ -102,6 +102,12 @@ public sealed class AudioManager : MonoBehaviour
         Play(needleFastMoveSound, needleFastMoveSoundVolume);
     }
 
+    /// <summary>Plays a one-off clip supplied by the caller (e.g. a level's own death sound).</summary>
+    public void PlayClip(AudioClip clip, float volume = 1f)
+    {
+        Play(clip, volume);
+    }
+
     /// <summary>Plays the default soundtrack (no-op if it is already playing).</summary>
     public void StartSoundtrack()
     {

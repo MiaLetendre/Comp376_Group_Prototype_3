@@ -33,6 +33,8 @@ public sealed class GameUIController : MonoBehaviour
     [SerializeField] private TMP_Text levelCompleteScoreText;
     [SerializeField, Tooltip("Hidden on the last level.")] private GameObject nextLevelButton;
     [SerializeField, Tooltip("HUD label showing the current level's objective progress.")] private TMP_Text objectiveText;
+    [SerializeField, Tooltip("Boss health bar, shown when the level's placed button needs several wraps (L8 Button Master).")]
+    private Slider bossHealthBar;
 
     [Header("Sensitivity")]
     [SerializeField] private Slider sensitivitySlider;
@@ -136,6 +138,7 @@ public sealed class GameUIController : MonoBehaviour
         {
             Level level = CurrentLevel;
             UpdateObjectiveText(level);
+            UpdateBossHealthBar();
 
             if (!watchForDeath)
             {
@@ -220,6 +223,7 @@ public sealed class GameUIController : MonoBehaviour
         }
 
         SetObjectiveVisible(next == Page.Playing);
+        SetBossHealthVisible(next == Page.Playing);
 
         if (next == Page.Death || next == Page.LevelComplete)
         {
@@ -228,7 +232,12 @@ public sealed class GameUIController : MonoBehaviour
         }
 
         if (next == Page.Death)
+        {
             UpdateDeathScoreDisplay();
+            Level level = CurrentLevel;
+            if (level != null)
+                level.PlayDeathSound();
+        }
 
         if (next == Page.LevelComplete)
         {
@@ -517,6 +526,44 @@ public sealed class GameUIController : MonoBehaviour
             objectiveText.gameObject.SetActive(visible && CurrentLevel != null);
     }
 
+    // The level's placed multi-wrap button (L8 Button Master), or null. Uses Unity's == so a
+    // collected (destroyed) boss counts as gone.
+    private WrapButtonCollector CurrentBoss
+    {
+        get
+        {
+            Level level = CurrentLevel;
+            WrapButtonCollector boss = level != null ? level.PlacedButton as WrapButtonCollector : null;
+            return boss != null && boss.WrapsRequired > 1 ? boss : null;
+        }
+    }
+
+    private void UpdateBossHealthBar()
+    {
+        if (bossHealthBar == null || !bossHealthBar.gameObject.activeSelf) return;
+
+        WrapButtonCollector boss = CurrentBoss;
+        if (boss == null)
+        {
+            bossHealthBar.value = bossHealthBar.minValue;
+            return;
+        }
+
+        bossHealthBar.maxValue = boss.WrapsRequired;
+        bossHealthBar.value = Mathf.Max(0, boss.WrapsRequired - boss.CurrentWraps);
+    }
+
+    private void SetBossHealthVisible(bool visible)
+    {
+        if (bossHealthBar == null) return;
+
+        bool show = visible && CurrentBoss != null;
+        if (bossHealthBar.gameObject.activeSelf != show)
+            bossHealthBar.gameObject.SetActive(show);
+        if (show)
+            UpdateBossHealthBar();
+    }
+
     private void SetGameplayVisualsVisible(bool visible)
     {
         if (threadLine == null && needleManager != null)
@@ -654,6 +701,7 @@ public sealed class GameUIController : MonoBehaviour
         SetScoreDisplayVisible(false);
         SetGameplayVisualsVisible(false);
         SetObjectiveVisible(false);
+        SetBossHealthVisible(false);
         if (backToLevelSelectButton != null)
         {
             backToLevelSelectButton.SetActive(false);
@@ -673,6 +721,7 @@ public sealed class GameUIController : MonoBehaviour
     private void OnLevelStarted(Level level)
     {
         SetObjectiveVisible(page == Page.Playing);
+        SetBossHealthVisible(page == Page.Playing);
     }
 
     private void OnDestroy()
