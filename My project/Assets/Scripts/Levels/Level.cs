@@ -126,6 +126,7 @@ public abstract class Level : MonoBehaviour
         ElapsedTime = 0f;
         nextObstacleSpawnTime = 0f;
         spawnedWalls.Clear();
+        InitializePlacedWalls();
         IsRunning = true;
         if (placedButton != null && buttonManager != null)
         {
@@ -140,6 +141,23 @@ public abstract class Level : MonoBehaviour
     }
 
     protected virtual void OnBegin() { }
+
+    /// <summary>
+    /// Hand-placed obstacles in this level's scene can't serialize a link to the core-scene needle,
+    /// so give them the needle here (spawned obstacles are initialized in TrySpawnObstacle).
+    /// </summary>
+    private void InitializePlacedWalls()
+    {
+        if (needleManager == null) return;
+
+        foreach (GameObject root in gameObject.scene.GetRootGameObjects())
+        {
+            foreach (Wall wall in root.GetComponentsInChildren<Wall>(true))
+            {
+                wall.Initialize(needleManager);
+            }
+        }
+    }
 
     private void Update()
     {
