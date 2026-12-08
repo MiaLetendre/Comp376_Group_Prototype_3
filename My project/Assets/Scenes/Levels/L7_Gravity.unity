@@ -701,6 +701,8 @@ MonoBehaviour:
   - {fileID: 258925607342295871, guid: 201dc46405f7eed47a04d7f0ff9ddef3, type: 3}
   - {fileID: 6000000000000000101, guid: 16000000000000000000000000000003, type: 3}
   - {fileID: 2781155204269731310, guid: d4b93daf6f2d7664bacb2d0e6f128f5f, type: 3}
+  - {fileID: 6000000000000000104, guid: 16000000000000000000000000000002, type: 3}
+  - {fileID: 6000000000000000102, guid: 9b4d6e2a1c3f4a8eb7d05f2c8e1a6d39, type: 3}
   buttonGravityRange: {x: 1.6, y: 2.3}
   placedButton: {fileID: 0}
   rampDuration: 90
@@ -729,6 +731,8 @@ MonoBehaviour:
   hardWallGap: 2
   wallGapJitter: 1.5
   obstacleGravityRange: {x: 1.6, y: 2}
+  deathSound: {fileID: 0}
+  deathSoundVolume: 1
   despawnBehindDistance: 10.5
   targetScore: 2000
 --- !u!4 &1988171252

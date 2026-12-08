@@ -113,7 +113,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HomingAttackerButtonCollector
   buttonType: 8
   scorePoints: 0
-  spawnWeight: 18
+  spawnWeight: 10
   wrapsRequired: 1
   depletedShieldSprite: {fileID: 0}
   damage: 1

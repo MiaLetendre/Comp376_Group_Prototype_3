@@ -106,6 +106,9 @@ public abstract class Level : MonoBehaviour
     /// <summary>True if the level's own fail condition is met (needle death is handled separately).</summary>
     public virtual bool IsFailed() => false;
 
+    /// <summary>True if just playing this level counts as completing it on Level Select (e.g. Endless).</summary>
+    public virtual bool CompletesWhenPlayed => false;
+
     /// <summary>Short HUD text describing progress toward the objective.</summary>
     public abstract string GetObjectiveText();
 

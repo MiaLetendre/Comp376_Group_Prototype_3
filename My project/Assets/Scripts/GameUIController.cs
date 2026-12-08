@@ -3,6 +3,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using TMPro;
 using UnityEngine.UI;
+using UnityEngine.Serialization;
 
 [DisallowMultipleComponent]
 public sealed class GameUIController : MonoBehaviour
@@ -22,7 +23,7 @@ public sealed class GameUIController : MonoBehaviour
     [SerializeField] private GameObject deathPage;
     [SerializeField] private GameObject howToPlayPage;
     [SerializeField] private TMP_Text deathScoreText;
-    [SerializeField] private TMP_Text deathHighScoreText;
+    [SerializeField, FormerlySerializedAs("deathHighScoreText")] private TMP_Text deathObjectiveText;
     [SerializeField] private TMP_Text greenButtonHelpText;
     [SerializeField, Tooltip("In-game SCORE / BEST panel.")] private KDScoreAndCollectionHUD scoreDisplay;
 
@@ -137,6 +138,11 @@ public sealed class GameUIController : MonoBehaviour
         if (page == Page.Playing)
         {
             Level level = CurrentLevel;
+
+            // Endless has no win condition: having played it counts as completing it on Level Select.
+            if (level != null && level.CompletesWhenPlayed && levelManager != null)
+                levelManager.MarkCurrentLevelCompleted();
+
             UpdateObjectiveText(level);
             UpdateBossHealthBar();
 
@@ -492,13 +498,26 @@ public sealed class GameUIController : MonoBehaviour
 
     private void UpdateDeathScoreDisplay()
     {
-        if (scoreDisplay == null)
-            return;
+        if (scoreDisplay != null)
+        {
+            scoreDisplay.GetBestScore(); // record the run in the session best
+            if (deathScoreText != null)
+                deathScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
+        }
 
-        if (deathScoreText != null)
-            deathScoreText.text = $"Score: {scoreDisplay.CurrentScore}";
-        if (deathHighScoreText != null)
-            deathHighScoreText.text = $"High Score: {scoreDisplay.GetBestScore()}";
+        // Same progress text as the in-game objective HUD, frozen at the moment of death.
+        Level level = CurrentLevel;
+        if (deathObjectiveText != null && level != null)
+        {
+            // Keep it on one line: a wrapped second line ends up hidden behind the buttons below.
+            deathObjectiveText.textWrappingMode = TextWrappingModes.NoWrap;
+            if (!deathObjectiveText.enableAutoSizing)
+            {
+                deathObjectiveText.fontSizeMax = deathObjectiveText.fontSize;
+                deathObjectiveText.enableAutoSizing = true;
+            }
+            deathObjectiveText.text = $"Objective: {level.GetObjectiveText()}";
+        }
     }
 
     private void UpdateLevelCompleteDisplay()

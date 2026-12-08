@@ -717,6 +717,11 @@ MonoBehaviour:
     sceneName: L4_Rush
     music: {fileID: 8300000, guid: c4bb2149273a80546b90abe75d6e0454, type: 3}
     tutorialPage: {fileID: 412016480}
+  - displayName: Endless
+    description: Endless mode. Go for a high score.
+    sceneName: L5_Endless
+    music: {fileID: 8300000, guid: 8133da074b6d18441832cf7a690f588c, type: 3}
+    tutorialPage: {fileID: 883243699}
   - displayName: Tower of Reversal
     description: Everything rises. Hazards come from both sides. Reach 500 points.
     sceneName: L6_TowerOfReversal
@@ -732,11 +737,6 @@ MonoBehaviour:
     sceneName: L8_ButtonMaster
     music: {fileID: 8300000, guid: 67c942137b5153947935736b48713ba8, type: 3}
     tutorialPage: {fileID: 1353308877}
-  - displayName: Endless
-    description: The original endless mode. Go for a high score.
-    sceneName: L5_Endless
-    music: {fileID: 8300000, guid: 8133da074b6d18441832cf7a690f588c, type: 3}
-    tutorialPage: {fileID: 883243699}
   needleManager: {fileID: 1734386637}
   buttonManager: {fileID: 1734386640}
   cam: {fileID: 519420031}
@@ -808,7 +808,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectButton
   ui: {fileID: 911708858}
-  levelIndex: 4
+  levelIndex: 5
   hoverScale: 1.1
   scaleSpeed: 12
   image: {fileID: 0}
@@ -4472,7 +4472,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: 'High Score: '
+  m_text: 'Objective:'
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 4f9c12fc27c698b48bce11b8f17e6706, type: 2}
   m_sharedMaterial: {fileID: 9017563187146403721, guid: 4f9c12fc27c698b48bce11b8f17e6706, type: 2}
@@ -4837,7 +4837,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectButton
   ui: {fileID: 911708858}
-  levelIndex: 6
+  levelIndex: 7
   hoverScale: 1.1
   scaleSpeed: 12
   image: {fileID: 0}
@@ -11718,7 +11718,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectButton
   ui: {fileID: 911708858}
-  levelIndex: 5
+  levelIndex: 6
   hoverScale: 1.1
   scaleSpeed: 12
   image: {fileID: 0}
@@ -11981,7 +11981,7 @@ MonoBehaviour:
   deathPage: {fileID: 103469462}
   howToPlayPage: {fileID: 1600494699}
   deathScoreText: {fileID: 1959398359}
-  deathHighScoreText: {fileID: 388954532}
+  deathObjectiveText: {fileID: 388954532}
   greenButtonHelpText: {fileID: 0}
   scoreDisplay: {fileID: 272045962}
   levelManager: {fileID: 20567857}
@@ -25897,7 +25897,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::LevelSelectButton
   ui: {fileID: 911708858}
-  levelIndex: 7
+  levelIndex: 4
   hoverScale: 1.1
   scaleSpeed: 12
   image: {fileID: 0}
